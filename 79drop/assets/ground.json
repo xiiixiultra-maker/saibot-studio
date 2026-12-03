@@ -1,0 +1,1 @@
+{"x0": -140.0, "y0": -150.0, "res": 0.5, "w": 1240, "h": 540, "layout": "int16 cm heights (row 0 = y0, south), then uint8 flags (1 void, 2 blocked)"}
