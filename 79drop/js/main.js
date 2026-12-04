@@ -27,7 +27,27 @@ const CAR_FILE = CAR_KEY === 'saibot' ? 'car.glb' : 'mango911.glb';
 
 // ------------------------------------------------------------------ renderer + scene
 const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance', preserveDrawingBuffer: params.has('capture') });
-const BASE_DPR = Math.min(window.devicePixelRatio, params.has('hd') ? 1.5 : 1);
+// quality tier: high = computer with a real graphics card (full screen sharpness up to 2x, 4x MSAA, 4K shadows),
+// mid = computer on integrated graphics (1x + FXAA), low = phones and tablets (1x, no AA).
+// ?q=high|mid|low forces one (?hd = high, ?lo = low). autoResolution still drops the resolution when frames run slow.
+function gpuName() {
+  try { const gl = renderer.getContext(); const e = gl.getExtension('WEBGL_debug_renderer_info'); return String(e ? gl.getParameter(e.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER)); } catch (e) { return ''; }
+}
+function pickQuality() {
+  const q = params.get('q');
+  if (q === 'high' || q === 'mid' || q === 'low') return q;
+  if (params.has('hd')) return 'high';
+  if (params.has('lo')) return 'low';
+  const touchOnly = matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches;
+  if (touchOnly || /iPhone|iPad|Android|Mobile/i.test(navigator.userAgent)) return 'low';
+  const gpu = gpuName();
+  if (/SwiftShader|llvmpipe|Software|Basic Render/i.test(gpu)) return 'low';
+  if (/NVIDIA|GeForce|RTX|Quadro|Radeon(\(TM\))? (RX|Pro|VII)|Intel.*Arc|Apple M\d/i.test(gpu)) return 'high';
+  return 'mid';
+}
+const QUALITY = pickQuality();
+const BASE_DPR = Math.min(window.devicePixelRatio, QUALITY === 'high' ? 2 : 1);
+window.__quality = { tier: QUALITY, gpu: gpuName(), dpr: BASE_DPR };
 let dprScale = 1;
 renderer.setPixelRatio(BASE_DPR);
 renderer.setSize(innerWidth, innerHeight);
@@ -41,13 +61,13 @@ const scene = new THREE.Scene();
 const FOG_DAY = new THREE.Color('#f1c9a8'), FOG_NIGHT = new THREE.Color('#1a0630'), FOG_MANGO = new THREE.Color('#2b1405');
 scene.fog = new THREE.Fog(FOG_DAY.clone(), 160, 2200);
 const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.1, 14000);
-const post = makePost(renderer, scene, camera);
+const post = makePost(renderer, scene, camera, { aa: QUALITY === 'high' ? 'msaa' : QUALITY === 'mid' ? 'fxaa' : null });
 
 const hemi = new THREE.HemisphereLight(0xbfd8ff, 0x6b5a4a, 1.1);
 scene.add(hemi);
 const sun = new THREE.DirectionalLight(0xffd2a0, 3.2);
 sun.castShadow = true;
-sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.mapSize.setScalar(QUALITY === 'high' ? 4096 : 2048);
 Object.assign(sun.shadow.camera, { left: -45, right: 45, top: 45, bottom: -45, near: 1, far: 400 });
 sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.03;
 scene.add(sun, sun.target);
@@ -83,10 +103,10 @@ async function load() {
   const [cityG, carG] = await Promise.all([gltfL.loadAsync(A + 'city.glb'), gltfL.loadAsync(A + CAR_FILE), ground.load(A)]);
   const pmrem = new THREE.PMREMGenerator(renderer);
   // city
-  city = prepareCity(cityG, { maxAniso: renderer.capabilities.getMaxAnisotropy() });
+  city = prepareCity(cityG, { maxAniso: renderer.capabilities.getMaxAnisotropy(), maxTex: QUALITY === 'low' ? 1024 : Infinity });
   scene.add(city.group);
   cityMats = city.materials;
-  console.log('city', city.tris, 'tris', city.drawCalls, 'draw calls', 'water', city.waterY);
+  console.log('city', city.tris, 'tris', city.drawCalls, 'draw calls', 'water', city.waterY, 'textures shrunk', city.shrunk, 'quality', QUALITY);
   water = makeWater(Math.min(city.waterY ?? -0.6, -0.6));
   scene.add(water);
   // car
@@ -547,6 +567,12 @@ function autoResolution(dt) {
 
 function updateCamera(dt, p, a, L, beat) {
   const spd = car.speed();
+  if (S.camOverride) {   // fixed still for look-dev captures (_source/compare_shots.py)
+    const o = S.camOverride;
+    camera.position.set(...o.pos); camera.lookAt(...o.look);
+    camera.fov = o.fov || 50; camera.updateProjectionMatrix();
+    return;
+  }
   if (S.mode === 'title' || S.mode === 'ignite') {
     // slow orbit with the store behind the car
     const ang = 2.2 + Math.sin(S.t * 0.12) * 0.55;

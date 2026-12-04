@@ -1,11 +1,12 @@
 // Post: a cheap bloom (quarter + eighth res, fits integrated GPUs) + a final pass
-// (chromatic split, vignette, scanlines and grain in the visualizer).
+// (chromatic split, vignette, scanlines and grain in the visualizer), with MSAA or FXAA by quality tier.
 import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { Pass, FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
+import { FXAAShader } from 'three/addons/shaders/FXAAShader.js';
 
 const VS = `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0); }`;
 
@@ -93,12 +94,21 @@ const FinalShader = {
     }`,
 };
 
-export function makePost(renderer, scene, camera) {
-  const composer = new EffectComposer(renderer);
+// FXAA on the final LDR image (before grain), resolution follows the composer size
+class FxaaPass extends ShaderPass {
+  constructor() { super(FXAAShader); }
+  setSize(w, h) { this.uniforms.resolution.value.set(1 / Math.max(1, w), 1 / Math.max(1, h)); }
+}
+
+// aa: 'msaa' = 4x multisampled scene render (desktop graphics cards), 'fxaa' = cheap edge smoothing, null = none
+export function makePost(renderer, scene, camera, { aa = null } = {}) {
+  const rt = aa === 'msaa' ? new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 }) : undefined;
+  const composer = new EffectComposer(renderer, rt);
   composer.addPass(new RenderPass(scene, camera));
   const bloom = new CheapBloomPass();
   composer.addPass(bloom);
   composer.addPass(new OutputPass());
+  if (aa === 'fxaa') composer.addPass(new FxaaPass());
   const fin = new ShaderPass(FinalShader);
   composer.addPass(fin);
   composer.setSize(renderer.domElement.clientWidth || innerWidth, renderer.domElement.clientHeight || innerHeight);

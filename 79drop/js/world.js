@@ -126,7 +126,20 @@ export class Ground {
 }
 
 // ------------------------------------------------------------------ city
-export function prepareCity(gltf, { maxAniso = 8 } = {}) {
+// shrink a texture to maxPx on its long side before it reaches the GPU (phones: the city textures are ~700 MB at full size)
+function shrinkTexture(tex, maxPx) {
+  const img = tex.image;
+  if (!img || !img.width || Math.max(img.width, img.height) <= maxPx) return false;
+  const s = maxPx / Math.max(img.width, img.height);
+  const c = document.createElement('canvas');
+  c.width = Math.max(1, Math.round(img.width * s)); c.height = Math.max(1, Math.round(img.height * s));
+  c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+  if (typeof img.close === 'function') img.close();
+  tex.image = c; tex.needsUpdate = true;
+  return true;
+}
+
+export function prepareCity(gltf, { maxAniso = 8, maxTex = Infinity } = {}) {
   const root = gltf.scene;
   root.updateMatrixWorld(true);
   const groups = new Map();
@@ -193,6 +206,13 @@ export function prepareCity(gltf, { maxAniso = 8 } = {}) {
     }
     allMats.add(mat);
   }
+  const shrunk = new Set();
+  if (maxTex < Infinity) {
+    for (const m of allMats) for (const k of ['map', 'emissiveMap', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'alphaMap']) {
+      const t = m[k];
+      if (t && !shrunk.has(t) && shrinkTexture(t, maxTex)) shrunk.add(t);
+    }
+  }
   for (const m of allMats) {
     // flattened procedural materials that came out too light
     const nm = (m.name || '').toLowerCase();
@@ -214,7 +234,7 @@ export function prepareCity(gltf, { maxAniso = 8 } = {}) {
     const bb = w.geometry.boundingBox.clone().applyMatrix4(w.matrixWorld);
     waterY = waterY === null ? bb.max.y : Math.min(waterY, bb.max.y);
   }
-  return { group: out, materials: [...allMats], tris: Math.round(tris), drawCalls: out.children.length, waterY };
+  return { group: out, materials: [...allMats], tris: Math.round(tris), drawCalls: out.children.length, waterY, shrunk: shrunk.size };
 }
 
 // ------------------------------------------------------------------ sky dome (golden hour <-> synthwave night)
