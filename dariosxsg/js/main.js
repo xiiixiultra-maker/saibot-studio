@@ -1,4 +1,4 @@
-// 79 DROP: start in front of Shoe Gallery (NE 79th St), rev the SG Mango 911, launch, climb the causeway
+// DariosXSG: start in front of Shoe Gallery (NE 79th St), rev the SG Mango 911, launch, climb the causeway
 // bridge, and the drop flips Miami into a Mango visualizer. The song after the drop is the scored run.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';

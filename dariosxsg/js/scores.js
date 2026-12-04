@@ -3,7 +3,7 @@
 const params = new URLSearchParams(location.search);
 export const API = params.get('api') ||
   (/(^|\.)saibot\.studio$/.test(location.hostname) ? 'https://drop79-scores.saibot-studio.workers.dev' : 'http://127.0.0.1:8792');
-export const PLAY_URL = 'https://saibot.studio/79drop/';
+export const PLAY_URL = 'https://saibot.studio/dariosxsg/';
 const SALT = '79d-mango-7Qx2-causeway';
 const $ = id => document.getElementById(id);
 
