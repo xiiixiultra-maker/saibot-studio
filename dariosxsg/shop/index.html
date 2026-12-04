@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="robots" content="noindex, nofollow, noarchive">
+<title>DariosXSG: the shop</title>
+<meta name="theme-color" content="#0b0702">
+<style>
+  @font-face { font-family: 'Satoshi'; src: url('../fonts/Satoshi-Variable.woff2') format('woff2'); font-weight: 300 900; }
+  :root { --lime: #97e52b; --yellow: #f7c51b; --orange: #ff9a1a; --red: #ff2e1f; --ink: #0b0702; --cream: #f3edda;
+          --sat: env(safe-area-inset-top, 0px); --sab: env(safe-area-inset-bottom, 0px); --sal: env(safe-area-inset-left, 0px); --sar: env(safe-area-inset-right, 0px); }
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; font-family: 'Satoshi', system-ui, sans-serif; color: #fff;
+               -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; overscroll-behavior: none; touch-action: none; }
+  canvas { display: block; }
+  .hidden { display: none !important; }
+  button { font-family: 'Satoshi', system-ui, sans-serif; }
+  #loading { position: fixed; inset: 0; z-index: 40; display: flex; flex-direction: column; align-items: center; justify-content: center; background: radial-gradient(circle at 50% 60%, #2a1406, #050302 70%); }
+  #load-msg { letter-spacing: .18em; font-size: 12px; text-transform: uppercase; opacity: .8; margin-bottom: 14px; }
+  #load-track { width: min(320px, 70vw); height: 3px; background: #ffffff22; border-radius: 2px; overflow: hidden; }
+  #load-bar { height: 100%; width: 0; background: linear-gradient(90deg, var(--lime), var(--yellow), var(--orange), var(--red)); transition: width .2s; }
+
+  /* title card */
+  #intro { position: fixed; inset: 0; z-index: 30; display: flex; align-items: center; justify-content: center; text-align: center; padding: 0 20px;
+           background: radial-gradient(ellipse at 50% 45%, #0b070266, #050302ee 75%); transition: opacity .9s; }
+  #intro.out { opacity: 0; pointer-events: none; }
+  #intro img { width: min(560px, 82vw); filter: drop-shadow(0 6px 30px #000c); }
+  #intro p { margin: 18px 0 22px; font-size: 16px; letter-spacing: .03em; opacity: .9; }
+  .pill { font: 800 14px 'Satoshi', sans-serif; letter-spacing: .2em; text-transform: uppercase; color: var(--ink); background: linear-gradient(90deg, var(--lime), var(--yellow), var(--orange));
+          border: 0; border-radius: 999px; padding: 15px 34px; cursor: pointer; box-shadow: 0 0 40px #ff9a1a77; }
+  .pill:hover { filter: brightness(1.1); }
+  .link { background: none; border: 0; color: #fff; opacity: .6; font: 600 11px 'Satoshi', sans-serif; letter-spacing: .14em; text-transform: uppercase; cursor: pointer; text-decoration: underline; }
+  #credits-link { position: fixed; z-index: 31; left: calc(14px + var(--sal)); bottom: calc(10px + var(--sab)); }
+
+  /* steps */
+  #hud { position: fixed; left: 0; right: 0; top: calc(12px + var(--sat)); z-index: 10; display: flex; flex-direction: column; align-items: center; gap: 8px; pointer-events: none; transition: opacity .5s; }
+  #steps { display: flex; gap: 6px; }
+  .chip { font: 800 11px 'Satoshi', sans-serif; letter-spacing: .18em; text-transform: uppercase; padding: 7px 12px; border-radius: 999px; background: #0b0702aa; border: 1px solid #ffffff2a; color: #ffffff88;
+          backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+  .chip.on { color: var(--ink); background: linear-gradient(90deg, var(--lime), var(--yellow), var(--orange)); border-color: transparent; }
+  .chip.done { color: var(--lime); border-color: #97e52b66; }
+  #hint { font-size: 14px; letter-spacing: .02em; text-shadow: 0 1px 8px #000; max-width: 92vw; text-align: center; min-height: 18px; }
+  #meter { width: min(320px, 70vw); }
+  #meter-track { height: 8px; border-radius: 4px; background: #0b0702aa; border: 1px solid #ffffff22; overflow: hidden; }
+  #meter-fill { height: 100%; width: 0; background: linear-gradient(90deg, var(--lime), var(--yellow), var(--orange), var(--red)); transition: width .25s; }
+  #meter-num { font: 800 11px 'Satoshi', sans-serif; letter-spacing: .2em; text-align: center; margin-top: 4px; opacity: .85; }
+  #callout { position: fixed; left: 50%; top: 38%; transform: translate(-50%, -50%) scale(.7); z-index: 12; pointer-events: none; opacity: 0; transition: opacity .3s, transform .3s;
+             font-weight: 900; font-style: italic; font-size: clamp(34px, 7vw, 76px); letter-spacing: -.01em; white-space: nowrap;
+             background: linear-gradient(180deg, var(--lime) 8%, var(--yellow) 40%, var(--orange) 68%, var(--red)); -webkit-background-clip: text; background-clip: text; color: transparent;
+             filter: drop-shadow(0 6px 30px #ff7a1a88); padding: 0 .1em; }
+  #callout.on { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+
+  /* sticker tray */
+  #tray { position: fixed; left: 0; right: 0; bottom: calc(10px + var(--sab)); z-index: 10; display: flex; gap: 10px; justify-content: center; align-items: flex-end; flex-wrap: wrap;
+          padding: 0 calc(12px + var(--sar)) 0 calc(12px + var(--sal)); transition: transform .5s, opacity .5s; }
+  #tray.out { transform: translateY(140%); opacity: 0; pointer-events: none; }
+  .stk { position: relative; border: 0; padding: 0; background: none; cursor: pointer; height: 74px; display: flex; align-items: flex-end; transition: transform .2s, opacity .4s, filter .2s; }
+  .stk img { height: 100%; width: auto; max-width: 190px; object-fit: contain; filter: drop-shadow(0 6px 10px #000a); transform: rotate(var(--r, 0deg)); }
+  .stk:hover { transform: translateY(-4px) scale(1.04); }
+  .stk.used { opacity: .25; transform: scale(.85); pointer-events: none; filter: grayscale(1); }
+  .stk.fly { transform: translateY(-40vh) scale(1.6) rotate(-8deg); opacity: 0; transition: transform .45s ease-in, opacity .45s ease-in; }
+
+  /* start + drive */
+  #startbox { position: fixed; right: calc(28px + var(--sar)); bottom: calc(22px + var(--sab)); z-index: 10; display: flex; flex-direction: column; align-items: center; gap: 10px; transition: opacity .4s; }
+  @media (orientation: portrait) { #startbox { right: auto; left: 50%; transform: translateX(-50%); } }
+  #start { position: relative; width: 116px; height: 116px; border-radius: 50%; border: 0; cursor: pointer; touch-action: none;
+           background: radial-gradient(circle at 50% 38%, #3a3430, #120d0a 70%); box-shadow: 0 0 0 4px #ffffff22, 0 10px 30px #000c, inset 0 2px 0 #ffffff33; color: #fff; }
+  #start span { position: relative; z-index: 2; display: block; font: 900 15px 'Satoshi', sans-serif; letter-spacing: .14em; }
+  #start small { position: relative; z-index: 2; display: block; font: 700 8px 'Satoshi', sans-serif; letter-spacing: .2em; opacity: .7; margin-top: 3px; }
+  #start svg { position: absolute; inset: -8px; width: calc(100% + 16px); height: calc(100% + 16px); transform: rotate(-90deg); }
+  #start circle { fill: none; stroke-width: 6; }
+  #start .bg { stroke: #ffffff1c; }
+  #start .fg { stroke: url(#ringG); stroke-linecap: round; stroke-dasharray: 389.6; stroke-dashoffset: 389.6; }
+  #start.down { box-shadow: 0 0 0 4px #ff9a1a88, 0 0 40px #ff9a1a99, inset 0 2px 0 #ffffff33; }
+  #start.lit { background: radial-gradient(circle at 50% 38%, #ff9a1a, #b8320c 75%); }
+  #drive { display: none; }
+  #fade { position: fixed; inset: 0; z-index: 50; background: #fff; opacity: 0; pointer-events: none; transition: opacity 1.1s; }
+  #fade.on { opacity: 1; }
+
+  .card-wrap { position: fixed; inset: 0; z-index: 35; display: flex; align-items: center; justify-content: center; background: #000a; padding: 16px; }
+  .card { max-width: 460px; background: #120c08f2; border: 1px solid #ffffff22; border-radius: 18px; padding: 22px 24px 18px; font-size: 13px; line-height: 1.6; }
+  .card h2 { margin: 0 0 8px; font-size: 20px; font-weight: 900; }
+  .card a { color: var(--lime); }
+  @media (max-height: 520px) {
+    .stk { height: 52px; } .stk img { max-width: 140px; }
+    #start { width: 92px; height: 92px; } #start span { font-size: 13px; }
+    #intro img { width: min(420px, 60vw); } #intro p { margin: 10px 0 14px; }
+    #hint { font-size: 12px; }
+  }
+</style>
+<script type="importmap">
+{ "imports": { "three": "../vendor/three/three.module.js", "three/addons/": "../vendor/three/addons/" } }
+</script>
+</head>
+<body>
+<div id="loading"><div id="load-msg">Opening the shop</div><div id="load-track"><div id="load-bar"></div></div></div>
+
+<div id="intro" class="hidden">
+  <div>
+    <img src="../assets/shop/sign_arc.png" alt="Dario's Auto Paint and Body Shop">
+    <p>Somebody left a 911 in here.</p>
+    <button id="open" class="pill">Open the shop</button>
+  </div>
+</div>
+
+<div id="hud" class="hidden">
+  <div id="steps"><span class="chip" data-s="paint">1 Paint</span><span class="chip" data-s="stickers">2 Stickers</span><span class="chip" data-s="start">3 Start</span></div>
+  <div id="hint"></div>
+  <div id="meter" class="hidden"><div id="meter-track"><div id="meter-fill"></div></div><div id="meter-num">0%</div></div>
+</div>
+<div id="callout"></div>
+
+<div id="tray" class="out"></div>
+
+<div id="startbox" class="hidden">
+  <button id="start" aria-label="Hold to start the engine">
+    <svg viewBox="0 0 132 132" aria-hidden="true">
+      <defs><linearGradient id="ringG" x1="0" x2="1"><stop offset="0" stop-color="#97e52b"/><stop offset=".5" stop-color="#f7c51b"/><stop offset="1" stop-color="#ff2e1f"/></linearGradient></defs>
+      <circle class="bg" cx="66" cy="66" r="62"/><circle class="fg" cx="66" cy="66" r="62"/>
+    </svg>
+    <span>START</span><small>HOLD</small>
+  </button>
+  <button id="drive" class="pill">Drive it</button>
+</div>
+
+<button id="credits-link" class="link">Credits</button>
+<div id="creditscard" class="card-wrap hidden">
+  <div class="card">
+    <h2>Credits</h2>
+    <p>Car based on a model by <a href="https://sketchfab.com/3d-models/porsche-911-rauh-welt-free-0e1f5e1c0ddc4c3f88b8484461146a79" target="_blank" rel="noopener">autoNgraphic</a> (Sketchfab), <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>.<br>
+    Shop, paint, stickers and game by Saibot Studio.</p>
+    <button class="pill" id="credits-close">Close</button>
+  </div>
+</div>
+<div id="fade"></div>
+
+<script type="module" src="../js/shop.js"></script>
+</body>
+</html>

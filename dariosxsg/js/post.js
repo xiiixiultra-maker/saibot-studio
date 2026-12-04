@@ -18,12 +18,14 @@ class CheapBloomPass extends Pass {
     this.a = new THREE.WebGLRenderTarget(1, 1, opt); this.b = new THREE.WebGLRenderTarget(1, 1, opt);
     this.c = new THREE.WebGLRenderTarget(1, 1, opt); this.d = new THREE.WebGLRenderTarget(1, 1, opt);
     this.bright = new THREE.ShaderMaterial({
-      uniforms: { tDiffuse: { value: null }, uThr: { value: 0.7 }, uTexel: { value: new THREE.Vector2() } }, vertexShader: VS,
-      fragmentShader: `varying vec2 vUv; uniform sampler2D tDiffuse; uniform float uThr; uniform vec2 uTexel;
+      uniforms: { tDiffuse: { value: null }, uThr: { value: 0.7 }, uTexel: { value: new THREE.Vector2() }, uMax: { value: 1e4 } }, vertexShader: VS,
+      fragmentShader: `varying vec2 vUv; uniform sampler2D tDiffuse; uniform float uThr, uMax; uniform vec2 uTexel;
         void main(){
           vec3 c = texture2D(tDiffuse, vUv + uTexel*vec2(-1.0,-1.0)).rgb + texture2D(tDiffuse, vUv + uTexel*vec2(1.0,-1.0)).rgb
                  + texture2D(tDiffuse, vUv + uTexel*vec2(-1.0,1.0)).rgb + texture2D(tDiffuse, vUv + uTexel*vec2(1.0,1.0)).rgb;
           c *= 0.25;
+          if (!(c.r == c.r && c.g == c.g && c.b == c.b)) c = vec3(0.0);   // never spread a NaN pixel into blocks
+          c = min(c, vec3(uMax));                                           // cap pinpoint highlights (default: no cap)
           float l = max(c.r, max(c.g, c.b));
           float k = smoothstep(uThr, uThr + 0.35, l);
           gl_FragColor = vec4(c * k, 1.0);
