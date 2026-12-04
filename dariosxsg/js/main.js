@@ -204,7 +204,7 @@ async function startGame() {
   au.startEngine();
   newRun();
   setTimeout(() => { au.startMusic(false); S.mode = 'drive'; }, 1700);
-  hint(touch.on ? 'HOLD BRAKE + GAS TO REV.  LET GO OF BRAKE TO LAUNCH.' : 'HOLD SPACE + W TO REV.  LET GO OF SPACE TO LAUNCH.', 7000);
+  hint(touch.on ? 'HOLD BRAKE + GAS TO REV.  LET GO OF BRAKE TO LAUNCH.  TURN THE WHEEL TO STEER.' : 'HOLD SPACE + W TO REV.  LET GO OF SPACE TO LAUNCH.', 7000);
 }
 
 // a fresh scored run: new ticket, zeroed stats; the clock starts when the drop lands
@@ -369,7 +369,7 @@ function pathY(x) {
   return ground.roadAt(x).y;
 }
 function laneAssist() {
-  const on = S.mode === 'drive' && CINEMATIC.has(rig.mode) && !keys.left && !keys.right && car.speed() > 3;
+  const on = S.mode === 'drive' && CINEMATIC.has(rig.mode) && !keys.left && !keys.right && !(Math.abs(keys.steerAxis || 0) > 0.05) && car.speed() > 3;
   const f = car.fwd();
   if (!on || f[0] < 0.5 || Math.abs(car.oy - pathY(car.ox)) > 16) { S.laneOff = null; S.assist = false; return undefined; }
   if (S.laneOff == null) S.laneOff = THREE.MathUtils.clamp(car.oy - pathY(car.ox), -10, 10);
@@ -407,7 +407,7 @@ function frame() {
   const P = S.prof || (S.prof = {});
   const tick = (name, t0) => { P[name] = (P[name] || 0) * 0.8 + (performance.now() - t0) * 0.2; return performance.now(); };
   let tp = performance.now();
-  touch.update(car.speed());
+  touch.update(car.speed(), dt);
   const k = S.mode === 'drive' ? { ...keys } : { up: false, down: false, left: false, right: false, hb: S.mode !== 'end' };
   k.nitro = S.mode === 'drive' && keys.nitro;
   fun.live = S.live;
@@ -418,7 +418,11 @@ function frame() {
   S.slowT = Math.max(0, S.slowT - dt);
   S.timeScale += ((S.slowT > 0 ? 0.42 : 1) - S.timeScale) * Math.min(1, dt * 8);
   physAcc += dt * S.timeScale;
-  while (physAcc > 1 / 120) { k.steer = laneAssist(); car.step(1 / 120, k); physAcc -= 1 / 120; }
+  while (physAcc > 1 / 120) {
+    k.steer = laneAssist();
+    if (k.steer === undefined && k.steerAxis !== undefined) k.steer = k.steerAxis;    // the phone steering wheel
+    car.step(1 / 120, k); physAcc -= 1 / 120;
+  }
   if (car.landed) { scoreLanding(car.landed, car); car.landed = null; }
   unstick(dt);
   tp = tick('physics', tp);
