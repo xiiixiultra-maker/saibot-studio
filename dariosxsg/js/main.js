@@ -98,8 +98,11 @@ manager.onProgress = (url, a, b) => { $('load-bar').style.width = Math.round(a /
 const draco = new DRACOLoader(manager).setDecoderPath('vendor/three/addons/libs/draco/gltf/');
 const gltfL = new GLTFLoader(manager).setDRACOLoader(draco);
 
-async function load() {
-  $('load-msg').textContent = 'Loading NE 79th St...';
+async function load({ fromShop = false } = {}) {
+  $('load-msg').textContent = fromShop ? 'Rolling onto NE 79th St...' : 'Loading NE 79th St...';
+  $('load-bar').style.width = '0%';
+  $('loading').classList.toggle('onwhite', fromShop);
+  $('loading').classList.remove('hidden');
   // phones get the light city (small textures, about a third of the triangles): the full one crashed iPhone Safari
   const CITY_FILE = params.get('city') === 'full' ? 'city.glb' : params.get('city') === 'm' || QUALITY === 'low' ? 'city_m.glb' : 'city.glb';
   const [cityG, carG] = await Promise.all([gltfL.loadAsync(A + CITY_FILE), gltfL.loadAsync(A + CAR_FILE), ground.load(A)]);
@@ -139,6 +142,14 @@ async function load() {
   renderer.compile(scene, camera);
   S.mode = 'title';
   $('loading').classList.add('hidden');
+  $('loading').classList.remove('onwhite');
+  if (fromShop) {
+    // drove out of Dario's: straight into the run (name card first if needed), the white light fades off NE 79th St
+    startGame();
+    const f = document.getElementById('sh-fade');
+    if (f) { f.classList.remove('on'); setTimeout(() => f.classList.add('hidden'), 1300); }
+    return;
+  }
   $('title').classList.remove('hidden');
   showWho();
   if (params.has('autostart')) { scores.skipped = true; startGame(); }
@@ -637,6 +648,28 @@ function updateHud(beat) {
   $('cam').textContent = rig.shotName + (S.assist ? '   ·   LANE ASSIST' : '');
 }
 
-load().catch(e => { console.error(e); $('load-msg').textContent = 'Load failed: ' + e.message; });
+// The game opens in Dario's shop (js/shop.js): paint it, sticker it, start it, drive out the door. The shop frees its
+// renderer before the city loads (phones can't hold both). ?shop=0 skips it; test captures (?capture) skip it unless ?shop=1.
+const SHOP = !(params.get('shop') === '0' || params.has('autostart') || (params.has('capture') && !params.has('shop')));
+async function boot() {
+  let res = 'skip';
+  if (SHOP) {
+    renderer.domElement.style.visibility = 'hidden';
+    $('loading').classList.add('hidden');
+    try {
+      const { runShop } = await import('./shop.js?v=20261204');   // versioned: never pair with a cached older shop.js
+      res = await runShop({
+        quality: QUALITY,
+        loading: { el: $('loading'), bar: $('load-bar'), msg: $('load-msg') },
+        onCredits: () => $('creditscard').classList.remove('hidden'),
+        onBoard: openBoard,
+        onDriveClick: () => au.unlock(),
+      });
+    } catch (e) { console.error('shop failed, straight to the game', e); res = 'skip'; }
+    renderer.domElement.style.visibility = '';
+  }
+  await load({ fromShop: res === 'drive' });
+}
+boot().catch(e => { console.error(e); $('load-msg').textContent = 'Load failed: ' + e.message; });
 requestAnimationFrame(frame);
 window.__game = { THREE, S, post, rig, get fun() { return fun; }, get car() { return car; }, au, ground, keys, scene, camera, renderer, get city() { return city; }, get viz() { return viz; }, resetRun, startGame, scores, touch, endRun, openBoard };

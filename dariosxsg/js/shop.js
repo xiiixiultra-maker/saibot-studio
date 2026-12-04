@@ -1,7 +1,9 @@
-// DariosXSG shop intro (prototype). The 911 sits dusty in Dario's Auto Paint & Body Shop in its old faded paint.
+// DariosXSG intro: the 911 sits dusty in Dario's Auto Paint & Body Shop in its old faded paint.
 // 1 PAINT: spray it Mango (paint lands on the car through a UV-space mask, so seams line up).
 // 2 STICKERS: tap each sticker on (the real decal layers, revealed group by group).
 // 3 START: hold START, the roll-up door opens, drive out into the game.
+// The game (main.js) runs this first: runShop() resolves 'drive' (drove out the door) or 'skip', after the shop has
+// freed its renderer, GPU memory and audio, so the city loads on its own (phones can't hold both).
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
@@ -9,9 +11,11 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { makePost } from './post.js';
 
+export function runShop(opts = {}) { return new Promise(resolveShop => {
 const params = new URLSearchParams(location.search);
-const $ = id => document.getElementById(id);
-const A = '../assets/', SH = A + 'shop/';
+const $ = id => document.getElementById('sh-' + id);
+const A = opts.assets || 'assets/', SH = A + 'shop/';
+const LD = opts.loading || { el: $('loading'), bar: $('load-bar'), msg: $('load-msg') };
 const { clamp, lerp } = THREE.MathUtils;
 const easeIO = t => t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
 const easeOut = t => 1 - Math.pow(1 - t, 3);
@@ -32,7 +36,7 @@ function pickQuality() {
   if (/NVIDIA|GeForce|RTX|Quadro|Radeon(\(TM\))? (RX|Pro|VII)|Intel.*Arc|Apple M\d/i.test(gpu)) return 'high';
   return 'mid';
 }
-const Q = pickQuality();
+const Q = opts.quality || pickQuality();
 const LOW = Q === 'low';
 renderer.setPixelRatio(Math.min(devicePixelRatio, Q === 'high' ? 2 : 1));
 renderer.setSize(innerWidth, innerHeight);
@@ -40,9 +44,9 @@ renderer.shadowMap.enabled = !LOW;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.0;
+Object.assign(renderer.domElement.style, { position: 'fixed', inset: '0', zIndex: '1' });
 document.body.prepend(renderer.domElement);
 const ANISO = renderer.capabilities.getMaxAnisotropy();
-window.__quality = { tier: Q, gpu: gpuName() };
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x040302);
@@ -609,8 +613,8 @@ function setGain(h, v, t = 0.08) { if (h && AU.ctx) h.g.gain.setTargetAtTime(v, 
 
 // ------------------------------------------------------------------ loading
 const manager = new THREE.LoadingManager();
-manager.onProgress = (url, a, b) => { $('load-bar').style.width = Math.round(a / b * 100) + '%'; };
-const draco = new DRACOLoader(manager).setDecoderPath('../vendor/three/addons/libs/draco/gltf/');
+manager.onProgress = (url, a, b) => { LD.bar.style.width = Math.round(a / b * 100) + '%'; };
+const draco = new DRACOLoader(manager).setDecoderPath(opts.vendor || 'vendor/three/addons/libs/draco/gltf/');
 const gltfL = new GLTFLoader(manager).setDRACOLoader(draco);
 const texL = new THREE.TextureLoader(manager);
 const loadTex = (u) => new Promise((res, rej) => texL.load(u, res, undefined, rej));
@@ -755,7 +759,7 @@ const HINTS = {
 function setStep(s) {
   step = s;
   const order = ['paint', 'stickers', 'start'];
-  for (const c of document.querySelectorAll('.chip')) {
+  for (const c of document.querySelectorAll('#sh-steps .sh-chip')) {
     const i = order.indexOf(c.dataset.s), cur = order.indexOf(s === 'drive' ? 'start' : s);
     c.classList.toggle('on', c.dataset.s === s || (s === 'drive' && c.dataset.s === 'start'));
     c.classList.toggle('done', i < cur);
@@ -900,7 +904,7 @@ function buildTray() {
   const tray = $('tray');
   STICKERS.forEach((s, i) => {
     const b = document.createElement('button');
-    b.className = 'stk'; b.style.setProperty('--r', ((i % 2 ? 1 : -1) * (2 + i)) + 'deg');
+    b.className = 'sh-stk'; b.style.setProperty('--r', ((i % 2 ? 1 : -1) * (2 + i)) + 'deg');
     b.innerHTML = `<img src="${SH}stickers/${s.g}.png" alt="${s.name} sticker" draggable="false">`;
     b.addEventListener('click', () => applySticker(i, b));
     tray.appendChild(b); s.el = b;
@@ -1031,6 +1035,7 @@ async function openDoor() {
 async function driveOut() {
   if (step !== 'drive' || busy) return;
   busy = true;
+  if (opts.onDriveClick) { try { opts.onDriveClick(); } catch (e) { } }    // the game unlocks its audio inside this tap (iPhone)
   play('rev', { gain: 0.9 });
   $('startbox').classList.add('hidden'); $('hud').classList.add('hidden');
   const z0 = car.position.z;
@@ -1050,7 +1055,35 @@ async function driveOut() {
   await wait(2300);
   $('fade').classList.add('on');
   await wait(1200);
-  location.href = '../?from=shop';
+  finish('drive');          // the white stays up: the game fades it out once NE 79th St is loaded
+}
+
+// ------------------------------------------------------------------ hand over to the game: free everything the shop holds
+let stopped = false, rafId = 0;
+function finish(result) {
+  if (stopped) return;
+  stopped = true;
+  cancelAnimationFrame(rafId);
+  removeEventListener('keydown', onKey); removeEventListener('resize', onResize);
+  for (const id of ['intro', 'hud', 'tray', 'startbox', 'callout', 'credits-link']) { const el = $(id); if (el) el.classList.add('hidden'); }
+  try { for (const h of Object.values(AU.loops)) if (h) h.stop(0.2); if (ENG.idle) ENG.idle.stop(0.3); } catch (e) { }
+  setTimeout(() => { try { AU.ctx && AU.ctx.close(); } catch (e) { } }, 500);
+  const texs = new Set();
+  scene.traverse(o => {
+    if (o.geometry) o.geometry.dispose();
+    const ms = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : [];
+    for (const m of ms) { for (const k of Object.keys(m)) { const v = m[k]; if (v && v.isTexture) texs.add(v); } if (m.uniforms) for (const u of Object.values(m.uniforms)) if (u && u.value && u.value.isTexture) texs.add(u.value); m.dispose(); }
+  });
+  for (const t of [U.full.value, U.ids.value]) if (t) texs.add(t);
+  for (const t of texs) t.dispose();
+  if (mask) for (const rt of [mask.paint, mask.disp, mask.valid, mask.cov]) rt.dispose();
+  if (scene.environment) scene.environment.dispose();
+  try { post.composer.dispose(); } catch (e) { }
+  renderer.dispose();
+  renderer.forceContextLoss();
+  renderer.domElement.remove();
+  delete window.__shop;
+  resolveShop(result);
 }
 
 // ------------------------------------------------------------------ input: spray on the car, orbit off it, pinch / wheel to zoom
@@ -1095,27 +1128,31 @@ cv.addEventListener('pointerup', endPointer);
 cv.addEventListener('pointercancel', endPointer);
 cv.addEventListener('wheel', e => { e.preventDefault(); goal.dist = clamp(goal.dist * (1 + Math.sign(e.deltaY) * 0.08), 3.6, 9); }, { passive: false });
 cv.addEventListener('contextmenu', e => e.preventDefault());
-addEventListener('keydown', e => {
+function onKey(e) {
   if (e.code === 'ArrowLeft') goal.az += 0.25;
   if (e.code === 'ArrowRight') goal.az -= 0.25;
-});
+}
+function onResize() {
+  camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight); post.composer.setSize(innerWidth, innerHeight);
+}
+addEventListener('keydown', onKey);
+addEventListener('resize', onResize);
 $('open').addEventListener('click', openShop);
 const sb = $('start');
 sb.addEventListener('pointerdown', startDown);
 for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) sb.addEventListener(ev, startUp);
 sb.addEventListener('contextmenu', e => e.preventDefault());
 $('drive').addEventListener('click', driveOut);
-$('credits-link').addEventListener('click', () => $('creditscard').classList.remove('hidden'));
-$('credits-close').addEventListener('click', () => $('creditscard').classList.add('hidden'));
-addEventListener('resize', () => {
-  camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
-  renderer.setSize(innerWidth, innerHeight); post.composer.setSize(innerWidth, innerHeight);
-});
+$('credits-link').addEventListener('click', () => opts.onCredits && opts.onCredits());
+$('skip').addEventListener('click', () => { play('click', { gain: 0.4 }); finish('skip'); });
+$('board').addEventListener('click', () => opts.onBoard && opts.onBoard());
 
 // ------------------------------------------------------------------ frame
 let last = performance.now(), time = 0;
 function frame() {
-  requestAnimationFrame(frame);
+  if (stopped) return;
+  rafId = requestAnimationFrame(frame);
   const now = performance.now(), dt = Math.min(0.05, (now - last) / 1000); last = now; time += dt;
   if (step === 'loading') return;
   for (let i = tweens.length - 1; i >= 0; i--) {
@@ -1139,14 +1176,19 @@ function frame() {
 
 // ------------------------------------------------------------------ boot
 (async function boot() {
+  LD.msg.textContent = "Opening Dario's shop";
+  LD.bar.style.width = '0%';
+  LD.el.classList.remove('hidden');
   try {
     await load();
   } catch (e) {
-    console.error(e); $('load-msg').textContent = 'Could not open the shop: ' + e.message; return;
+    console.error(e);
+    finish('skip');              // the shop couldn't load: go straight to the game
+    return;
   }
   buildTray();
   updateCamera(0);
-  $('loading').classList.add('hidden');
+  LD.el.classList.add('hidden');
   step = 'intro';
   // ?step=paint|stickers|start jumps ahead (testing)
   const jump = params.get('step');
@@ -1158,14 +1200,16 @@ function frame() {
     setStep(jump === 'start' ? 'start' : jump === 'stickers' ? 'stickers' : 'paint');
   } else {
     $('intro').classList.remove('hidden');
+    $('credits-link').classList.remove('hidden');
   }
-  requestAnimationFrame(frame);
+  rafId = requestAnimationFrame(frame);
 })();
 
 // test hooks
 window.__shop = {
   get step() { return step; }, setStep, U, cam, goal, camera, renderer, scene, LIGHT, STICKERS,
   get coverage() { return coverage; }, get mask() { return mask; }, get paintMeshes() { return paintMeshes; }, get groupPts() { return groupPts; },
-  openShop, applySticker, finishPaint, engineCaught, driveOut, pick,
+  openShop, applySticker, finishPaint, engineCaught, driveOut, pick, skip: () => finish('skip'),
   paintAt(x, y, n = 6) { const h = pick(x, y); if (!h) return false; for (let i = 0; i < n; i++) mask.spray(h.point, ray.ray.direction, 1, BRUSH_R); SPR.total += 1; return true; },
 };
+}); }

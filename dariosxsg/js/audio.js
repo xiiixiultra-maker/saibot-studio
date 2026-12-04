@@ -15,8 +15,14 @@ export class Audio {
     this.musicOn = true;
   }
 
+  // create + resume the context inside a tap (iPhone), before init: the shop's "Drive it" calls this
+  unlock() {
+    if (!this.ctx) this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+    if (this.ctx.state !== 'running') this.ctx.resume();
+  }
+
   async init(base) {
-    const ctx = this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const ctx = this.ctx = this.ctx || new (window.AudioContext || window.webkitAudioContext)();
     this.master = ctx.createGain(); this.master.gain.value = 0.9;
     const comp = ctx.createDynamicsCompressor();
     comp.threshold.value = -10; comp.knee.value = 8; comp.ratio.value = 4; comp.attack.value = 0.004; comp.release.value = 0.18;
