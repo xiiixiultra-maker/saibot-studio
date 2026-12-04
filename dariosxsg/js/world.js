@@ -127,7 +127,7 @@ export class Ground {
 
 // ------------------------------------------------------------------ city
 // shrink a texture to maxPx on its long side before it reaches the GPU (phones: the city textures are ~700 MB at full size)
-function shrinkTexture(tex, maxPx) {
+export function shrinkTexture(tex, maxPx) {
   const img = tex.image;
   if (!img || !img.width || Math.max(img.width, img.height) <= maxPx) return false;
   const s = maxPx / Math.max(img.width, img.height);
@@ -137,6 +137,31 @@ function shrinkTexture(tex, maxPx) {
   if (typeof img.close === 'function') img.close();
   tex.image = c; tex.needsUpdate = true;
   return true;
+}
+
+// Phones: upload textures now, then let go of their pixel copies (the GPU keeps its own). Call after prepareCity.
+export function uploadAndDropTextures(renderer, materials) {
+  const all = new Set();
+  for (const m of materials) for (const k of ['map', 'emissiveMap', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'alphaMap']) if (m[k]) all.add(m[k]);
+  for (const t of all) renderer.initTexture(t);
+  let n = 0;
+  for (const t of all) {
+    const im = t.image;
+    if (!im || !im.width) continue;
+    const w = im.width, h = im.height;
+    if (typeof im.close === 'function') im.close();
+    t.image = { width: w, height: h };       // size only; never re-uploaded (nothing sets needsUpdate on city textures)
+    n++;
+  }
+  return n;
+}
+
+// free a geometry's JS copies once the GPU has them (the city is never read back on the CPU: physics uses ground.bin)
+function freeArray() { this.array = null; }
+function leanGeometry(g) {
+  g.computeBoundingSphere(); g.computeBoundingBox();
+  for (const k of Object.keys(g.attributes)) g.attributes[k].onUpload(freeArray);
+  if (g.index) g.index.onUpload(freeArray);
 }
 
 export function prepareCity(gltf, { maxAniso = 8, maxTex = Infinity } = {}) {
@@ -197,6 +222,7 @@ export function prepareCity(gltf, { maxAniso = 8, maxTex = Infinity } = {}) {
     try { merged = geos.length === 1 ? geos[0] : mergeGeometries(geos, false); } catch (e) { merged = null; }
     const meshes = merged ? [merged] : geos;
     for (const g of meshes) {
+      leanGeometry(g);
       const m = new THREE.Mesh(g, mat);
       m.receiveShadow = true;
       m.castShadow = g.attributes.position.count > 60;

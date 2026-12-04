@@ -5,7 +5,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
 import { Car, GEO } from './car.js';
-import { Ground, prepareCity, makeSky, makeWater, toThree } from './world.js';
+import { Ground, prepareCity, makeSky, makeWater, toThree, shrinkTexture, uploadAndDropTextures } from './world.js';
 import { Audio, SONGS } from './audio.js';
 import { Viz, PALETTE } from './viz.js';
 import { makePost } from './post.js';
@@ -100,17 +100,28 @@ const gltfL = new GLTFLoader(manager).setDRACOLoader(draco);
 
 async function load() {
   $('load-msg').textContent = 'Loading NE 79th St...';
-  const [cityG, carG] = await Promise.all([gltfL.loadAsync(A + 'city.glb'), gltfL.loadAsync(A + CAR_FILE), ground.load(A)]);
+  // phones get the light city (small textures, about a third of the triangles): the full one crashed iPhone Safari
+  const CITY_FILE = params.get('city') === 'full' ? 'city.glb' : params.get('city') === 'm' || QUALITY === 'low' ? 'city_m.glb' : 'city.glb';
+  const [cityG, carG] = await Promise.all([gltfL.loadAsync(A + CITY_FILE), gltfL.loadAsync(A + CAR_FILE), ground.load(A)]);
+  draco.dispose();          // free the decoder workers
   const pmrem = new THREE.PMREMGenerator(renderer);
   // city
   city = prepareCity(cityG, { maxAniso: renderer.capabilities.getMaxAnisotropy(), maxTex: QUALITY === 'low' ? 1024 : Infinity });
+  S.cityFile = CITY_FILE;
   scene.add(city.group);
   cityMats = city.materials;
+  if (QUALITY === 'low') S.texDropped = uploadAndDropTextures(renderer, cityMats);
   console.log('city', city.tris, 'tris', city.drawCalls, 'draw calls', 'water', city.waterY, 'textures shrunk', city.shrunk, 'quality', QUALITY);
   water = makeWater(Math.min(city.waterY ?? -0.6, -0.6));
   scene.add(water);
   // car
   buildCar(carG.scene);
+  if (QUALITY === 'low') {      // phones: the 4K paint bake at 1024 is plenty on a phone screen
+    const cm = new Set();
+    carRig.root.traverse(o => { if (o.isMesh) for (const m of (Array.isArray(o.material) ? o.material : [o.material])) cm.add(m); });
+    for (const m of cm) for (const k of ['map', 'emissiveMap', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'alphaMap']) if (m[k]) shrinkTexture(m[k], 1024);
+    S.texDropped = (S.texDropped || 0) + uploadAndDropTextures(renderer, [...cm]);
+  }
   // environments: the golden-hour sky for the city, the neon HDR for the visualizer
   const skyScene = new THREE.Scene(); const skyCopy = makeSky(); skyScene.add(skyCopy);
   envDay = pmrem.fromScene(skyScene, 0.02).texture;
