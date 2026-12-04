@@ -78,6 +78,29 @@ export class Touch {
     wh.addEventListener('lostpointercapture', letGo);
     for (const n of [el, ...el.querySelectorAll('*')]) n.addEventListener('contextmenu', e => e.preventDefault());
 
+    // No page zoom mid-run. iOS Safari ignores user-scalable=no and doesn't always honour touch-action: none, and on an
+    // iPhone the whole page zoomed in mid-race with the pedals off screen. The controls and the 3D view (all pointer
+    // events) keep their touches from the browser, and two-finger gestures never become a pinch. If the page is
+    // zoomed anyway, a pinch out still gets through.
+    const vv = window.visualViewport;
+    const zoomed = () => !!vv && vv.scale > 1.01;
+    const keep = e => { if (e.cancelable && !zoomed()) e.preventDefault(); };
+    document.addEventListener('touchstart', e => { if (el.contains(e.target) || e.target instanceof HTMLCanvasElement) keep(e); }, { passive: false });
+    document.addEventListener('touchmove', e => { if (e.touches.length > 1) keep(e); }, { passive: false });
+    for (const g of ['gesturestart', 'gesturechange']) document.addEventListener(g, keep, { passive: false });
+    // still zoomed (an older iPhone, or Zoom on in Accessibility): pin the controls to what's on screen so the wheel
+    // and pedals stay under the thumbs, with a note on how to get back
+    if (vv) {
+      el.style.transformOrigin = '0 0';
+      const pin = () => {
+        const z = zoomed();
+        el.style.transform = z ? `translate(${vv.offsetLeft}px, ${vv.offsetTop}px) scale(${1 / vv.scale})` : '';
+        el.classList.toggle('zoomed', z);
+      };
+      vv.addEventListener('resize', pin);
+      vv.addEventListener('scroll', pin);
+    }
+
     const enable = () => { if (!this.on) { this.on = true; document.body.classList.add('touch'); } };
     if (matchMedia('(pointer: coarse)').matches || new URLSearchParams(location.search).has('touch')) enable();
     addEventListener('touchstart', enable, { passive: true, once: true });

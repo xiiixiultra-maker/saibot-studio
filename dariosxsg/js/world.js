@@ -18,7 +18,39 @@ export class Ground {
     this.y1 = this.y0 + this.h * this.res;
     const lanes = await (await fetch(base + 'lanes.json')).json();
     this.buildRoad(lanes);
+    this.openCauseway();
     return this;
+  }
+
+  // The causeway is drivable from the outer lane on one side to the outer lane on the other. The collider leaves a
+  // seam down the middle of the lift span (x 394 to 429, 1.5 m wide) that came out as void: drawn as a dark line on
+  // the road, but a wall to the physics, so a car on the centre line hit its tip at 130 mph and bounced back at 20.
+  // Bridge any void between the outer lanes with the deck on either side of it (walls stay walls).
+  openCauseway() {
+    const { w, h, res, x0, y0, hgt: Z, flag: F } = this;
+    let opened = 0;
+    for (let i = 0; i < w; i++) {
+      const x = x0 + (i + 0.5) * res;
+      if (x < 200) continue;
+      const a = this.laneY('EB 3', x), b = this.laneY('WB 3', x);
+      const j0 = Math.max(0, Math.ceil((Math.min(a, b) - 1.75 - y0) / res - 0.5));
+      const j1 = Math.min(h - 1, Math.floor((Math.max(a, b) + 1.75 - y0) / res - 0.5));
+      for (let j = j0; j <= j1; j++) {
+        if (F[j * w + i] !== 1) continue;
+        let e = j;
+        while (e + 1 <= j1 && F[(e + 1) * w + i] === 1) e++;              // void run j..e in this column
+        const lo = j > 0 && F[(j - 1) * w + i] === 0 ? Z[(j - 1) * w + i] : null;
+        const hi = e + 1 < h && F[(e + 1) * w + i] === 0 ? Z[(e + 1) * w + i] : null;
+        const za = lo ?? hi ?? Math.round(this.roadAt(x).z * 100), zb = hi ?? za;
+        for (let k = j; k <= e; k++) {
+          const t = (k - j + 1) / (e - j + 2);
+          Z[k * w + i] = Math.round(za + (zb - za) * t); F[k * w + i] = 0; opened++;
+        }
+        j = e;
+      }
+    }
+    this.opened = opened;
+    return opened;
   }
 
   buildRoad(lanes) {
