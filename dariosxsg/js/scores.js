@@ -36,6 +36,10 @@ async function post(path, body, ms = 8000) {
   } finally { clearTimeout(to); }
 }
 
+// the marketing-email consent shown on the name card; the exact line is saved with each sign-up
+export const CONSENT = "I agree to get marketing emails from Shoe Gallery and Dario's Auto Paint & Body Shop. I can unsubscribe anytime.";
+const EMAIL_RE = /^[a-z0-9._%+'-]+@[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}$/;
+export const validEmail = s => EMAIL_RE.test(s) && s.length <= 100;
 const NAME_RE = /^[A-Za-zÀ-ÿ0-9 ._'!&-]{2,14}$/;
 export const validName = s => NAME_RE.test(s) && /[A-Za-zÀ-ÿ0-9]/.test(s);
 const cleanIg = s => String(s || '').trim().toLowerCase().replace(/^@/, '').replace(/^(https?:\/\/)?(www\.)?instagram\.com\//, '').replace(/[/?#].*$/, '');
@@ -45,18 +49,22 @@ export class Scores {
     this.device = deviceId();
     this.name = store.get('d79-name') || '';
     this.ig = store.get('d79-ig') || '';
+    this.email = store.get('d79-email') || '';
+    this.agree = store.get('d79-agree') === CONSENT;    // agreed to this exact line before
+    if (!this.email || !this.agree) this.name = '';     // players named before email was required sign up again
     this.skipped = false;           // "Skip" lasts the visit
     this.run = null;
     this.last = null;               // the last finished run (for "Put me on the board" and retries)
   }
 
   get needsName() { return !this.name && !this.skipped; }
+  get player() { return this.name ? { name: this.name, ig: this.ig, email: this.email, agree: this.agree, consent: CONSENT } : { name: '', ig: '' }; }
 
-  setPlayer(name, ig) {
-    this.name = name; this.ig = cleanIg(ig);
-    store.set('d79-name', name); store.set('d79-ig', this.ig);
+  setPlayer(name, ig, email) {
+    this.name = name; this.ig = cleanIg(ig); this.email = String(email || '').trim().toLowerCase(); this.agree = true;
+    store.set('d79-name', name); store.set('d79-ig', this.ig); store.set('d79-email', this.email); store.set('d79-agree', CONSENT);
   }
-  forget() { this.name = ''; this.ig = ''; store.del('d79-name'); store.del('d79-ig'); this.skipped = false; }
+  forget() { this.name = ''; this.ig = ''; this.email = ''; this.agree = false; ['d79-name', 'd79-ig', 'd79-email', 'd79-agree'].forEach(k => store.del(k)); this.skipped = false; }
 
   // a run starts at "Start engine" or a restart; the ticket comes back while you drive
   startRun() {
@@ -85,7 +93,7 @@ export class Scores {
     this.last = { run, score, stats: st, res: null };
     if (!run.ticket) return (this.last.res = { ok: false, offline: true });
     const sig = await sha([run.ticket, score, st.mangoes | 0, st.boosts | 0, Math.round(st.air * 10), st.spins | 0, SALT].join('|'));
-    const body = { ticket: run.ticket, device: this.device, name: this.name, ig: this.ig, score, stats: st, sig };
+    const body = { ticket: run.ticket, device: this.device, ...this.player, score, stats: st, sig };
     this.last.body = body;
     return (this.last.res = await this.send('/api/score', body));
   }
@@ -104,11 +112,10 @@ export class Scores {
   }
 
   // name a run that was saved without one
-  async claim(name, ig) {
-    this.setPlayer(name, ig);
+  async claim() {
     const l = this.last;
-    if (!l || !l.run.ticket) return { ok: false };
-    return (l.res = await this.send('/api/claim', { ticket: l.run.ticket, device: this.device, name: this.name, ig: this.ig }));
+    if (!l || !l.run.ticket || !this.name) return { ok: false };
+    return (l.res = await this.send('/api/claim', { ticket: l.run.ticket, device: this.device, ...this.player }));
   }
 
   async board(n = 10) {
@@ -132,6 +139,10 @@ export function askName(scores, { title = 'Put your name on the board', go = "Le
     $('nc-go').textContent = go;
     $('nc-skip').textContent = skip;
     $('nc-name').value = scores.name; $('nc-ig').value = scores.ig ? '@' + scores.ig : '';
+    $('nc-email').value = scores.email || '';
+    $('nc-consent').textContent = CONSENT;
+    $('nc-agree').checked = !!(scores.agree && scores.name);
+    $('nc-agree').onchange = () => { if ($('nc-agree').checked) $('nc-err').textContent = ''; };
     $('nc-err').textContent = '';
     card.classList.remove('hidden');
     setTimeout(() => { try { $('nc-name').focus({ preventScroll: true }); } catch (e) { } }, 60);
@@ -140,9 +151,12 @@ export function askName(scores, { title = 'Put your name on the board', go = "Le
       e.preventDefault();
       const n = $('nc-name').value.trim().replace(/\s+/g, ' ');
       if (!validName(n)) { $('nc-err').textContent = '2 to 14 letters or numbers.'; return; }
+      const em = $('nc-email').value.trim().toLowerCase();
+      if (!validEmail(em)) { $('nc-err').textContent = 'Add your email to get on the board.'; return; }
       const ig = cleanIg($('nc-ig').value);
       if (ig && !/^[a-z0-9._]{1,30}$/.test(ig)) { $('nc-err').textContent = 'That IG handle looks off.'; return; }
-      scores.setPlayer(n, ig);
+      if (!$('nc-agree').checked) { $('nc-err').textContent = 'Tick the box to sign up.'; return; }
+      scores.setPlayer(n, ig, em);
       done(true);
     };
     $('nc-go').onclick = () => $('nc-form').requestSubmit ? $('nc-form').requestSubmit() : $('nc-form').onsubmit(new Event('submit'));

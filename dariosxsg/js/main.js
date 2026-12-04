@@ -12,7 +12,7 @@ import { makePost } from './post.js';
 import { CamRig, CAM_MODES, CINEMATIC } from './camera.js';
 import { Fun } from './fun.js';
 import { MANGO } from './viz.js';
-import { Scores, askName, renderBoard, resultLine, fmt } from './scores.js';
+import { Scores, askName, renderBoard, resultLine, fmt } from './scores.js?v=20261204e';   // versioned: the email sign-up changed claim() (12/4)
 import { Touch } from './touch.js';
 
 const A = 'assets/';
@@ -277,7 +277,7 @@ $('end-claim-btn').onclick = async () => {
   const ok = await askName(scores, { title: 'Put me on the board', go: 'Save', skip: 'Not now' });
   if (!ok) { scores.skipped = true; return; }
   $('end-line').textContent = 'Saving...';
-  showResult(await scores.claim(scores.name, scores.ig));
+  showResult(await scores.claim());
   showWho();
 };
 $('end-again').onclick = () => resetRun(0);

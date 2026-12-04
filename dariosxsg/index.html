@@ -101,6 +101,8 @@
   .field input:focus { border-color: var(--orange); box-shadow: 0 0 0 3px #ff9a1a33; }
   .err { color: #ff8a70; font-size: 13px; min-height: 18px; margin: 4px 0 0; }
   .card .row { margin-top: 14px; }
+  .agree { display: flex; gap: 10px; align-items: flex-start; text-align: left; margin: 12px 2px 0; font-size: 13px; line-height: 1.4; opacity: .9; cursor: pointer; }
+  .agree input { flex: none; width: 20px; height: 20px; margin: 1px 0 0; accent-color: #97e52b; }
   #end-score { font-weight: 900; font-style: italic; font-size: 64px; line-height: 1; margin: 4px 0 6px;
                background: linear-gradient(180deg, #fff, #f7c51b 55%, #ff9a1a); -webkit-background-clip: text; background-clip: text; color: transparent; }
   .label { font-size: 11px; letter-spacing: .3em; text-transform: uppercase; opacity: .7; }
@@ -343,7 +345,9 @@
     <h2 id="nc-title">Put your name on the board</h2>
     <p>One song after the drop. Highest score runs the board.</p>
     <label class="field"><span>Name</span><input id="nc-name" maxlength="14" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="go"></label>
+    <label class="field"><span>Email (for the prize, never on the board)</span><input id="nc-email" type="email" maxlength="100" autocomplete="email" autocapitalize="none" spellcheck="false" inputmode="email" enterkeyhint="next"></label>
     <label class="field"><span>Instagram (optional, only Saibot Studio sees it)</span><input id="nc-ig" maxlength="40" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="@" enterkeyhint="go"></label>
+    <label class="agree"><input type="checkbox" id="nc-agree"><span id="nc-consent"></span></label>
     <div class="err" id="nc-err"></div>
     <div class="row"><button type="button" id="nc-go" class="pill">Let's drive</button><button type="button" id="nc-skip" class="pill ghost">Skip</button></div>
   </form>
@@ -380,6 +384,6 @@
   </div>
 </div>
 <script>window.__errs = []; addEventListener('error', e => __errs.push(String(e.message))); const _ce = console.error; console.error = (...a) => { __errs.push(a.map(String).join(' ').slice(0, 300)); _ce(...a); };</script>
-<script type="module" src="js/main.js"></script>
+<script type="module" src="js/main.js?v=20261204e"></script>
 </body>
 </html>
