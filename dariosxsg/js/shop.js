@@ -15,7 +15,9 @@ export function runShop(opts = {}) { return new Promise(resolveShop => {
 const params = new URLSearchParams(location.search);
 const $ = id => document.getElementById('sh-' + id);
 const A = opts.assets || 'assets/', SH = A + 'shop/';
-const LD = opts.loading || { el: $('loading'), bar: $('load-bar'), msg: $('load-msg') };
+// the opening card (the Dario's tee) carries its own loading line; an older cached index.html without it uses the loading screen
+const BOOT = $('boot-bar') ? { el: $('boot'), bar: $('boot-bar'), msg: $('boot-msg') } : null;
+const LD = BOOT || opts.loading || { el: $('loading'), bar: $('load-bar'), msg: $('load-msg') };
 const { clamp, lerp } = THREE.MathUtils;
 const easeIO = t => t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
 const easeOut = t => 1 - Math.pow(1 - t, 3);
@@ -1178,7 +1180,8 @@ function frame() {
 (async function boot() {
   LD.msg.textContent = "Opening Dario's shop";
   LD.bar.style.width = '0%';
-  LD.el.classList.remove('hidden');
+  if (BOOT) $('intro').classList.add('booting');   // the tee card stays up while the shop loads behind it
+  else LD.el.classList.remove('hidden');
   try {
     await load();
   } catch (e) {
@@ -1188,7 +1191,7 @@ function frame() {
   }
   buildTray();
   updateCamera(0);
-  LD.el.classList.add('hidden');
+  if (!BOOT) LD.el.classList.add('hidden');
   step = 'intro';
   // ?step=paint|stickers|start jumps ahead (testing)
   const jump = params.get('step');
@@ -1199,7 +1202,7 @@ function frame() {
     if (jump === 'start') { STICKERS.forEach(s => { s.done = true; s.el.classList.add('used'); }); applied = STICKERS.length; U.reveal.value.fill(1); for (const o of group6) o.visible = true; }
     setStep(jump === 'start' ? 'start' : jump === 'stickers' ? 'stickers' : 'paint');
   } else {
-    $('intro').classList.remove('hidden');
+    $('intro').classList.remove('hidden', 'booting');
     $('credits-link').classList.remove('hidden');
   }
   rafId = requestAnimationFrame(frame);

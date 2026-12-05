@@ -7,11 +7,16 @@
 <title>DariosXSG</title>
 <meta name="description" content="Rev it in front of Shoe Gallery, hit the NE 79th St causeway on the drop. Ramps, boosts, mangoes. Get on the board.">
 <meta property="og:title" content="DariosXSG">
-<meta property="og:description" content="Hit the causeway on the drop. Ramps, boosts, mangoes. Get on the board.">
-<meta property="og:image" content="https://saibot.studio/dariosxsg/og.jpg">
+<meta property="og:description" content="Build the 911 at Dario's, hit the bridge on the drop. Highest score takes this shirt.">
+<!-- link preview = the Dario's tee (Clove back print), same art as the opening card: _source/tee_assets.py og -->
+<meta property="og:image" content="https://saibot.studio/dariosxsg/og-tee.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="The Dario's Auto Paint and Body Shop tee: the Mango 911 on a Clove shirt">
 <meta property="og:url" content="https://saibot.studio/dariosxsg/">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="theme-color" content="#0b0702">
+<meta name="twitter:image" content="https://saibot.studio/dariosxsg/og-tee.jpg">
+<meta name="theme-color" content="#3b3330">
 <style>
   @font-face { font-family: 'Satoshi'; src: url('fonts/Satoshi-Variable.woff2') format('woff2'); font-weight: 300 900; }
   :root { --pink: #ff5a1a; --cyan: #97e52b; --violet: #f7c51b; --orange: #ff9a1a; --ink: #0b0702; --lime: #97e52b; --red: #ff2e1f; --cream: #fff4dc;
@@ -23,10 +28,11 @@
   .hidden { display: none !important; }
   button { font-family: 'Satoshi', system-ui, sans-serif; }
   #loading, #title { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; z-index: 10; }
-  #loading { background: radial-gradient(circle at 50% 60%, #3a1a05, #0b0702 70%); }
-  #load-msg { letter-spacing: .18em; font-size: 12px; text-transform: uppercase; opacity: .8; margin-bottom: 14px; }
-  #load-track { width: min(320px, 70vw); height: 3px; background: #ffffff22; border-radius: 2px; overflow: hidden; }
-  #load-bar { height: 100%; width: 0; background: linear-gradient(90deg, var(--lime), #f7c51b, var(--orange), var(--red)); transition: width .2s; }
+  /* loading = the tee's colours (Clove shirt, cream ink) */
+  #loading { background: #3b3330; color: #f3edda; }
+  #load-msg { letter-spacing: .18em; font-size: 12px; font-weight: 700; text-transform: uppercase; opacity: .8; margin-bottom: 14px; }
+  #load-track { width: min(320px, 70vw); height: 3px; background: #f3edda2e; border-radius: 2px; overflow: hidden; }
+  #load-bar { height: 100%; width: 0; background: #f3edda; transition: width .2s; }
   #title { background: linear-gradient(180deg, #0b041088 0%, #0b041000 35%, #0b041000 55%, #0b0410dd 100%); pointer-events: none; }
   #title .wrap { pointer-events: auto; text-align: center; margin-top: 40vh; padding: 0 16px; }
   h1 { margin: 0; font-weight: 900; font-size: clamp(56px, 11vw, 150px); line-height: .85; letter-spacing: -.03em;
@@ -188,17 +194,63 @@
   }
 
   /* ---- Dario's shop (the intro) ---- */
-  #loading.onwhite { z-index: 60; background: transparent; color: var(--ink); }
-  #loading.onwhite #load-track { background: #0b070222; }
-  #sh-intro { position: fixed; inset: 0; z-index: 20; display: flex; align-items: center; justify-content: center; text-align: center; padding: 0 20px;
-              background: radial-gradient(ellipse at 50% 45%, #0b070266, #050302ee 75%); transition: opacity .9s; }
+  #loading.onwhite { z-index: 60; background: transparent; color: #3b3330; }
+  #loading.onwhite #load-track { background: #3b333022; }
+  #loading.onwhite #load-bar { background: #3b3330; }
+  /* The opening card IS the Dario's tee: the Clove BIG CAR back print (type, script and car from the print layers,
+     _source/tee_assets.py), cream ink on Clove, so players see the shirt the game comes from. Buttons borrow the
+     tee's badges: OPEN THE SHOP = the filled 94/79 badge, the links = the outlined DARIOS badge. Up from the first
+     paint; shop.js fills its loading line, then swaps in the button. */
+  #sh-intro { --clove: #3b3330; --cream2: #f3edda; --vh: 100vh; --ctl-h: 178px;
+              --art-h: min(calc(var(--vh) - var(--sat) - var(--sab) - 36px - var(--ctl-h)), calc((100vw - var(--sal) - var(--sar) - 28px) * 1.1985));
+              position: fixed; inset: 0; z-index: 20; display: flex; align-items: center; justify-content: center; text-align: center; overflow: hidden;
+              padding: calc(12px + var(--sat)) calc(14px + var(--sar)) calc(12px + var(--sab)) calc(14px + var(--sal)); box-sizing: border-box;
+              background: var(--clove); color: var(--cream2); transition: opacity .9s; touch-action: none; }   /* taps still click; no pinch zoom (iPhone, 12/4) */
+  @supports (height: 100dvh) { #sh-intro { --vh: 100dvh; } }
   #sh-intro.out { opacity: 0; pointer-events: none; }
-  #sh-intro img { width: min(560px, 82vw); filter: drop-shadow(0 6px 30px #000c); }
-  #sh-intro p { margin: 18px 0 22px; font-size: 16px; letter-spacing: .03em; opacity: .9; }
+  .tee-wrap { display: flex; flex-direction: column; align-items: center; gap: 12px; }
+  .tee { position: relative; flex: none; height: var(--art-h); aspect-ratio: 4135 / 4956; transition: transform 1.2s cubic-bezier(.2, .7, .2, 1); }
+  .tee img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; -webkit-user-drag: none; pointer-events: none; }
+  .tee .tee-car { opacity: 0; transition: opacity .5s; }
+  .tee .tee-car.in { opacity: 1; }
+  #sh-intro.out .tee { transform: scale(1.06); }
+  .tee-side { display: flex; flex-direction: column; align-items: center; }
+  /* the game's name in its own mango gradient (the car's paint), only where there is room beside the shirt */
+  .tee-name { display: none; margin: 0 0 16px; font: italic 900 clamp(38px, 4.4vw, 64px)/.9 'Satoshi', system-ui, sans-serif; letter-spacing: -.03em; padding: 0 .1em .04em;
+              background: linear-gradient(180deg, #97e52b 8%, #f7c51b 40%, #ff9a1a 68%, #ff2e1f); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .tee-prize { margin: 0; font: 900 clamp(14px, 4.3vw, 18px)/1.15 'Satoshi', system-ui, sans-serif; letter-spacing: .01em; text-transform: uppercase; }
+  .tee-when { margin: 6px 0 0; font: 700 10px/1.2 'Satoshi', system-ui, sans-serif; letter-spacing: .24em; text-transform: uppercase; opacity: .72; }
+  .tee-act { display: grid; justify-items: center; align-items: center; margin-top: 18px; }
+  .tee-act > * { grid-area: 1 / 1; transition: opacity .25s, visibility .25s; }
+  #sh-intro:not(.booting) .tee-ready { transition: opacity .5s .2s, visibility 0s .2s; }   /* the loading line leaves first, then the button comes in */
+  .tee-ready { display: flex; flex-direction: column; align-items: center; }
+  .tee-btn { font: italic 900 16px 'Satoshi', system-ui, sans-serif; letter-spacing: .05em; text-transform: uppercase; color: var(--clove); background: var(--cream2);
+             border: 0; border-radius: 999px; padding: 13px 30px 12px; cursor: pointer; box-shadow: 0 0 0 3px var(--clove), 0 0 0 5.5px var(--cream2); transition: transform .12s; }
+  .tee-btn:hover { filter: brightness(1.05); }
+  .tee-btn:active { transform: scale(.96); }
+  #sh-boot { width: min(240px, 64vw); }
+  #sh-boot-msg { font: 700 10px 'Satoshi', system-ui, sans-serif; letter-spacing: .24em; text-transform: uppercase; opacity: .75; margin-bottom: 9px; }
+  #sh-boot-track { height: 3px; border-radius: 2px; background: #f3edda2e; overflow: hidden; }
+  #sh-boot-bar { height: 100%; width: 0; background: var(--cream2); transition: width .2s; }
+  #sh-intro.booting .tee-ready, #sh-intro:not(.booting) #sh-boot { opacity: 0; visibility: hidden; }
   .sh-row { display: flex; gap: 18px; justify-content: center; margin-top: 16px; }
   .sh-link { background: none; border: 0; color: #fff; opacity: .7; font: 700 11px 'Satoshi', sans-serif; letter-spacing: .14em; text-transform: uppercase; cursor: pointer; text-decoration: underline; padding: 6px 2px; }
   .sh-link:hover { opacity: 1; }
-  #sh-credits-link { position: fixed; z-index: 21; left: calc(14px + var(--sal)); bottom: calc(10px + var(--sab)); opacity: .55; }
+  #sh-intro .sh-row { gap: 10px; margin-top: 18px; }
+  #sh-intro .sh-link { color: var(--cream2); opacity: 1; text-decoration: none; font: 900 10.5px 'Satoshi', system-ui, sans-serif; letter-spacing: .14em;
+                       border: 1.5px solid var(--cream2); border-radius: 999px; padding: 8px 14px 7px; }
+  #sh-intro .sh-link:hover { background: #f3edda1a; }
+  #sh-credits-link { position: fixed; z-index: 21; left: calc(14px + var(--sal)); bottom: calc(10px + var(--sab)); opacity: .55; color: #f3edda; }
+  @media (min-aspect-ratio: 5/4) {
+    #sh-intro { --art-h: min(calc(var(--vh) - var(--sat) - var(--sab) - 32px), calc((100vw - var(--sal) - var(--sar) - 60px - min(360px, 40vw)) * 1.1985)); }
+    .tee-wrap { flex-direction: row; gap: clamp(18px, 5vw, 80px); }
+    .tee-side { width: min(360px, 40vw); }
+    .tee-name { display: block; }
+    .tee-prize { font-size: clamp(14px, 1.5vw, 19px); text-wrap: balance; }
+    .tee-btn { font-size: clamp(15px, 1.4vw, 18px); padding: 14px 34px 13px; }
+  }
+  @media (min-aspect-ratio: 5/4) and (max-height: 430px) { .tee-name { font-size: 34px; margin-bottom: 10px; } .tee-act { margin-top: 14px; } }
+  @media (prefers-reduced-motion: reduce) { #sh-intro.out .tee { transform: none; } }
   #sh-hud { position: fixed; left: 0; right: 0; top: calc(12px + var(--sat)); z-index: 12; display: flex; flex-direction: column; align-items: center; gap: 8px; pointer-events: none; }
   #sh-steps { display: flex; gap: 6px; }
   .sh-chip { font: 800 11px 'Satoshi', sans-serif; letter-spacing: .18em; text-transform: uppercase; padding: 7px 12px; border-radius: 999px; background: #0b0702aa; border: 1px solid #ffffff2a; color: #ffffff88;
@@ -241,7 +293,7 @@
   @media (max-height: 520px) {
     .sh-stk { height: 52px; } .sh-stk img { max-width: 140px; }
     #sh-start { width: 92px; height: 92px; } #sh-start span { font-size: 13px; }
-    #sh-intro img { width: min(420px, 60vw); } #sh-intro p { margin: 10px 0 14px; } .sh-row { margin-top: 10px; }
+    .tee-act { margin-top: 14px; } #sh-intro .sh-row { margin-top: 14px; }
     #sh-hint { font-size: 12px; }
   }
 </style>
@@ -252,13 +304,27 @@
 <body>
 <div id="loading"><div id="load-msg">Loading</div><div id="load-track"><div id="load-bar"></div></div></div>
 
-<!-- Dario's shop: the intro (js/shop.js), before the city loads -->
-<div id="sh-intro" class="hidden">
-  <div>
-    <img src="assets/shop/sign_arc.png" alt="Dario's Auto Paint and Body Shop">
-    <p>Somebody left a 911 in here.</p>
-    <button id="sh-open" class="pill">Open the shop</button>
-    <div class="sh-row"><button id="sh-skip" class="sh-link">Skip to the race</button><button id="sh-board" class="sh-link">Leaderboard</button></div>
+<!-- Dario's shop: the intro (js/shop.js), before the city loads. Its opening card is the Dario's tee itself. -->
+<div id="sh-intro" class="booting">
+  <div class="tee-wrap">
+    <div class="tee">
+      <img class="tee-type" src="assets/tee/type.webp" srcset="assets/tee/type_1x.webp 760w, assets/tee/type.webp 1400w" sizes="(min-aspect-ratio: 5/4) 80vh, 92vw"
+           alt="The Dario's Auto Paint and Body Shop tee: the Mango 911, Thinking of you" fetchpriority="high">
+      <img class="tee-car" src="assets/tee/car.webp" srcset="assets/tee/car_1x.webp 760w, assets/tee/car.webp 1400w" sizes="(min-aspect-ratio: 5/4) 80vh, 92vw"
+           alt="" fetchpriority="high" onload="this.classList.add('in')">
+    </div>
+    <div class="tee-side">
+      <p class="tee-name">DariosXSG</p>
+      <p class="tee-prize">Highest score takes this shirt</p>
+      <p class="tee-when">Winner announced Sat 12/12</p>
+      <div class="tee-act">
+        <div id="sh-boot"><div id="sh-boot-msg">Opening Dario's shop</div><div id="sh-boot-track"><div id="sh-boot-bar"></div></div></div>
+        <div class="tee-ready">
+          <button id="sh-open" class="tee-btn">Open the shop</button>
+          <div class="sh-row"><button id="sh-skip" class="sh-link">Skip to the race</button><button id="sh-board" class="sh-link">Leaderboard</button></div>
+        </div>
+      </div>
+    </div>
   </div>
 </div>
 <div id="sh-hud" class="hidden">
@@ -389,6 +455,6 @@
   </div>
 </div>
 <script>window.__errs = []; addEventListener('error', e => __errs.push(String(e.message))); const _ce = console.error; console.error = (...a) => { __errs.push(a.map(String).join(' ').slice(0, 300)); _ce(...a); };</script>
-<script type="module" src="js/main.js?v=20261204e"></script>
+<script type="module" src="js/main.js?v=20261205"></script>
 </body>
 </html>

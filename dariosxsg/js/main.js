@@ -653,11 +653,12 @@ function updateHud(beat) {
 const SHOP = !(params.get('shop') === '0' || params.has('autostart') || (params.has('capture') && !params.has('shop')));
 async function boot() {
   let res = 'skip';
+  if (!SHOP && $('sh-intro')) $('sh-intro').classList.add('hidden');   // the tee card is up from the first paint: no shop, no card
   if (SHOP) {
     renderer.domElement.style.visibility = 'hidden';
     $('loading').classList.add('hidden');
     try {
-      const { runShop } = await import('./shop.js?v=20261204');   // versioned: never pair with a cached older shop.js
+      const { runShop } = await import('./shop.js?v=20261205');   // versioned: never pair with a cached older shop.js (12/5: the tee card)
       res = await runShop({
         quality: QUALITY,
         loading: { el: $('loading'), bar: $('load-bar'), msg: $('load-msg') },
