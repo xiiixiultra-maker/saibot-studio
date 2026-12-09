@@ -196,7 +196,7 @@ function leanGeometry(g) {
   if (g.index) g.index.onUpload(freeArray);
 }
 
-export function prepareCity(gltf, { maxAniso = 8, maxTex = Infinity } = {}) {
+export function prepareCity(gltf, { maxAniso = 8, maxTex = Infinity, lean = false } = {}) {
   const root = gltf.scene;
   root.updateMatrixWorld(true);
   const groups = new Map();
@@ -270,6 +270,15 @@ export function prepareCity(gltf, { maxAniso = 8, maxTex = Infinity } = {}) {
       const t = m[k];
       if (t && !shrunk.has(t) && shrinkTexture(t, maxTex)) shrunk.add(t);
     }
+  }
+  if (lean) for (const m of allMats) {
+    // Phones: drop the layers nobody can see at phone size, and spend the saving on sharpness.
+    // Glass that refracts makes three.js draw the whole scene a second time into a 4x multisampled buffer: the store
+    // windows become dark polished glass (same look, checked side by side). The clear coat on asphalt, curbs and
+    // lawns and the sheen on street signs are a second highlight per pixel that reads as nothing.
+    if (m.transmission > 0) { m.transmission = 0; m.transparent = false; m.opacity = 1; m.depthWrite = true; m.color.multiplyScalar(0.06); m.roughness = Math.min(m.roughness, 0.08); m.metalness = 0; }
+    if (m.clearcoat > 0 || m.clearcoatMap) { m.clearcoat = 0; m.clearcoatMap = null; }
+    if (m.sheen > 0) m.sheen = 0;
   }
   for (const m of allMats) {
     // flattened procedural materials that came out too light

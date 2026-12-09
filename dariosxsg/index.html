@@ -300,6 +300,132 @@
 <script type="importmap">
 { "imports": { "three": "./vendor/three/three.module.js", "three/addons/": "./vendor/three/addons/" } }
 </script>
+<link rel="preload" href="fonts/Satoshi-Variable.woff2" as="font" type="font/woff2" crossorigin>
+<script>
+// The loader. Three jobs, so the game opens fast and a weak signal can't end the load:
+// 1. Every file of the game is fetched whole and tried up to 4 times. A download that goes quiet is cut and asked
+//    for again once NO download has delivered anything for 15 s (a phone drops one now and then; Safari waited a
+//    full minute, then said "Load failed"). A slow link that is still delivering is never cut: on a weak signal the
+//    server may send the files one after another, and the ones waiting their turn are not stuck.
+// 2. warm(): files are fetched ahead of need and handed over the moment the game asks. The shop's car starts right
+//    here, before the game's code has even arrived; the race's files load behind the shop while the player paints
+//    (main.js), so driving out of the shop needs no network at all.
+// 3. stats, for the tests (_source/load_retry_test.py, phone_bench.py).
+(() => {
+  const real = window.fetch.bind(window);
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+  const abs = u => new URL(u, location.href).href;
+  const stats = { retries: 0, stalls: 0, warmed: 0, pending: 0, warmHits: 0, cold: 0, bytes: 0 };
+  const warm = new Map();          // url -> { keep, p: Promise<{buf, status, statusText, headers} | null> }
+  const STALL = window.__stallMs || 15000;
+  let alive = performance.now();          // the last moment any download delivered anything
+
+  async function get(url, low) {
+    let err;
+    for (let i = 0; i < 4; i++) {
+      if (i) await wait(500 * i);
+      const ctl = new AbortController();
+      let timer = 0, stalled = false;
+      const check = () => { const quiet = performance.now() - alive; if (quiet >= STALL - 50) { stalled = true; ctl.abort(); } else timer = setTimeout(check, STALL - quiet); };
+      const arm = () => { alive = performance.now(); clearTimeout(timer); timer = setTimeout(check, STALL); };
+      try {
+        arm();
+        const init = { signal: ctl.signal };
+        if (low) init.priority = 'low';
+        const r = await real(url, init);
+        if (!r.ok) { clearTimeout(timer); if (r.status >= 500 && i < 3) continue; return { res: r }; }
+        let buf;
+        if (r.body && r.body.getReader) {                 // read it piece by piece: every piece resets the 15 s clock
+          const reader = r.body.getReader(), parts = []; let n = 0;
+          for (;;) { arm(); const { done, value } = await reader.read(); if (done) break; parts.push(value); n += value.length; }
+          const all = new Uint8Array(n); let o = 0;
+          for (const part of parts) { all.set(part, o); o += part.length; }
+          buf = all.buffer;
+        } else buf = await r.arrayBuffer();
+        clearTimeout(timer);
+        stats.bytes += buf.byteLength;
+        return { buf, status: r.status, statusText: r.statusText, headers: r.headers };
+      } catch (e) { clearTimeout(timer); err = e; stats.retries++; if (stalled) stats.stalls++; }
+    }
+    throw err;
+  }
+  const answer = r => r.res || new Response(r.buf, { status: r.status, statusText: r.statusText, headers: r.headers });
+
+  window.fetch = async (input, init) => {
+    const str = typeof input === 'string' || input instanceof URL;
+    let url; try { url = new URL(str ? input : input.url, location.href); } catch (e) { return real(input, init); }
+    const method = ((init && init.method) || (!str && input.method) || 'GET').toUpperCase();
+    if (method !== 'GET' || !/^https?:$/.test(url.protocol) || url.origin !== location.origin || (init && init.signal)) return real(input, init);
+    const e = warm.get(url.href);
+    if (e) {
+      if (!e.keep) warm.delete(url.href);
+      const r = await e.p;
+      if (r) { stats.warmHits++; return answer(r); }
+    }
+    stats.cold++;
+    return answer(await get(url.href, false));
+  };
+
+  const net = window.__net = {
+    stats,
+    // fetch ahead of need. keep: the file is asked for more than once (the car: shop, then race), hold it until
+    // release(). low: behind everything the page needs right now (the default; the shop's own car is not low)
+    warm(urls, { keep = false, low = true } = {}) {
+      for (const u of urls) {
+        const k = abs(u), e = warm.get(k);
+        if (e) { e.keep = e.keep || keep; continue; }
+        stats.warmed++; stats.pending++;
+        warm.set(k, { keep, p: get(k, low).then(r => { stats.pending--; return r.res ? null : r; }, () => { stats.pending--; return null; }) });
+      }
+    },
+    images(urls) { for (const u of urls) { const im = new Image(); im.crossOrigin = 'anonymous'; im.src = u; (net._img || (net._img = [])).push(im); } },
+    waiting() { return [...warm.keys()].map(u => u.slice(u.lastIndexOf('/') + 1)); },
+    release() { warm.clear(); net._img = null; },
+  };
+
+  // the shop's car, right now (same picks as main.js: phone tier, and whether the shop opens at all). The car goes
+  // first on purpose: its shaders compile while the paint and wall art download after it (js/shop.js).
+  const P = new URLSearchParams(location.search), q = P.get('q');
+  const touchOnly = matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches;
+  const phone = /^(high|mid|low)$/.test(q || '') ? q === 'low' : P.has('hd') ? false : P.has('lo') || touchOnly || /iPhone|iPad|Android|Mobile/i.test(navigator.userAgent);
+  const shop = !(P.get('shop') === '0' || P.has('autostart') || (P.has('capture') && !P.has('shop')));
+  net.phone = phone;
+  if (shop) {
+    const D = 'vendor/three/addons/libs/draco/gltf/';
+    net.warm(['assets/' + (phone ? 'mango911_m.glb' : 'mango911.glb'), D + 'draco_wasm_wrapper.js', D + 'draco_decoder.wasm'], { keep: true, low: false });
+  }
+})();
+</script>
+<link rel="modulepreload" href="vendor/three/three.module.js">
+<link rel="modulepreload" href="vendor/three/three.core.js">
+<link rel="modulepreload" href="js/main.js?v=20261208">
+<link rel="modulepreload" href="vendor/three/addons/loaders/GLTFLoader.js">
+<link rel="modulepreload" href="vendor/three/addons/utils/BufferGeometryUtils.js">
+<link rel="modulepreload" href="vendor/three/addons/utils/SkeletonUtils.js">
+<link rel="modulepreload" href="vendor/three/addons/loaders/DRACOLoader.js">
+<link rel="modulepreload" href="vendor/three/addons/loaders/HDRLoader.js">
+<link rel="modulepreload" href="vendor/three/addons/postprocessing/EffectComposer.js">
+<link rel="modulepreload" href="vendor/three/addons/postprocessing/RenderPass.js">
+<link rel="modulepreload" href="vendor/three/addons/postprocessing/ShaderPass.js">
+<link rel="modulepreload" href="vendor/three/addons/postprocessing/OutputPass.js">
+<link rel="modulepreload" href="vendor/three/addons/postprocessing/Pass.js">
+<link rel="modulepreload" href="vendor/three/addons/postprocessing/MaskPass.js">
+<link rel="modulepreload" href="vendor/three/addons/shaders/CopyShader.js">
+<link rel="modulepreload" href="vendor/three/addons/shaders/OutputShader.js">
+<link rel="modulepreload" href="vendor/three/addons/shaders/FXAAShader.js">
+<link rel="modulepreload" href="vendor/three/addons/environments/RoomEnvironment.js">
+<link rel="modulepreload" href="js/car.js">
+<link rel="modulepreload" href="js/world.js">
+<link rel="modulepreload" href="js/world.js?v=20261208">
+<link rel="modulepreload" href="js/audio.js">
+<link rel="modulepreload" href="js/viz.js">
+<link rel="modulepreload" href="js/camera.js">
+<link rel="modulepreload" href="js/fun.js">
+<link rel="modulepreload" href="js/touch.js">
+<link rel="modulepreload" href="js/post.js?v=20261208">
+<link rel="modulepreload" href="js/res.js?v=20261208">
+<link rel="modulepreload" href="js/scores.js?v=20261204e">
+<link rel="modulepreload" href="js/shop.js?v=20261208">
 </head>
 <body>
 <div id="loading"><div id="load-msg">Loading</div><div id="load-track"><div id="load-bar"></div></div></div>
@@ -455,6 +581,6 @@
   </div>
 </div>
 <script>window.__errs = []; addEventListener('error', e => __errs.push(String(e.message))); const _ce = console.error; console.error = (...a) => { __errs.push(a.map(String).join(' ').slice(0, 300)); _ce(...a); };</script>
-<script type="module" src="js/main.js?v=20261205"></script>
+<script type="module" src="js/main.js?v=20261208"></script>
 </body>
 </html>

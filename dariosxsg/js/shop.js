@@ -9,7 +9,8 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
-import { makePost } from './post.js';
+import { makePost } from './post.js?v=20261208';
+import { Resolution } from './res.js?v=20261208';
 
 export function runShop(opts = {}) { return new Promise(resolveShop => {
 const params = new URLSearchParams(location.search);
@@ -40,7 +41,7 @@ function pickQuality() {
 }
 const Q = opts.quality || pickQuality();
 const LOW = Q === 'low';
-renderer.setPixelRatio(Math.min(devicePixelRatio, Q === 'high' ? 2 : 1));
+renderer.setPixelRatio(1);          // the sharpness governor (js/res.js) takes over once the post chain exists, below
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = !LOW;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -54,8 +55,14 @@ const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x040302);
 scene.fog = new THREE.FogExp2(0x0b0805, 0.03);
 const camera = new THREE.PerspectiveCamera(42, innerWidth / innerHeight, 0.05, 200);
-const post = makePost(renderer, scene, camera, { aa: Q === 'high' ? 'msaa' : Q === 'mid' ? 'fxaa' : null });
+const post = makePost(renderer, scene, camera, { aa: Q === 'high' ? 'msaa' : Q === 'mid' ? 'fxaa' : 'auto' });
 post.bloom.strength = LOW ? 0.22 : 0.3; post.bloom.threshold = 0.9; post.fin.uniforms.uVig.value = 0.5;
+// how sharp the shop is drawn: phones start at 1.5x and climb toward the screen's own sharpness while frames hold
+// (they were fixed at 1x). 1.5, not the race's 2: the lit shop costs several times the race per pixel (many lights,
+// dust in the air).
+const forcedDpr = parseFloat(params.get('dpr'));
+const res = new Resolution({ tier: Q, key: 'd79-dpr-shop', start: 1.5, forced: forcedDpr > 0 ? Math.min(4, Math.max(0.5, forcedDpr)) : null, frozen: params.has('fixedres'),
+  apply: d => { renderer.setPixelRatio(d); post.composer.setPixelRatio(d); if (LOW && post.fxaa) post.fxaa.enabled = d < 1.75; } });
 // clear-coat glints under the tube lights stay glints, not white haze (guarded: a cached older post.js has no cap)
 if (post.bloom.bright && post.bloom.bright.uniforms.uMax) post.bloom.bright.uniforms.uMax.value = 2.5;
 
@@ -593,14 +600,22 @@ const AU = { ctx: null, buf: {}, loops: {} };
 const SOUNDS = { room: SH + 'sfx/room.mp3', lights: SH + 'sfx/lights.mp3', spray: SH + 'sfx/spray.mp3', sprayStart: SH + 'sfx/spray_start.mp3', sticker: SH + 'sfx/sticker.mp3',
   door: SH + 'sfx/door.mp3', ignite: A + 'audio/ignite.wav', idle: A + 'audio/idle.wav', rev: A + 'audio/rev.wav', click: A + 'audio/click.mp3', whoosh: A + 'audio/whoosh.mp3' };
 const rawAudio = {};
-const audioFetch = Promise.all(Object.entries(SOUNDS).map(([k, u]) => fetch(u).then(r => r.ok ? r.arrayBuffer() : null).then(b => { rawAudio[k] = b; }).catch(() => { })));
+// The sounds download after the car and the room are in (nothing plays before the first tap, and they were 1.9 MB
+// in the way of the opening). The engine takes are the race's too: the loader keeps them for it.
+let audioFetch = null;
+function fetchAudio() {
+  if (audioFetch) return audioFetch;
+  if (window.__net) window.__net.warm(Object.values(SOUNDS).filter(u => u.startsWith(A + 'audio/')), { keep: true });
+  audioFetch = Promise.all(Object.entries(SOUNDS).map(([k, u]) => fetch(u).then(r => r.ok ? r.arrayBuffer() : null).then(b => { rawAudio[k] = b; }).catch(() => { })));
+  return audioFetch;
+}
 async function audioUnlock() {
   if (AU.ctx) return;
   const C = window.AudioContext || window.webkitAudioContext;
   if (!C) return;
   AU.ctx = new C(); AU.master = AU.ctx.createGain(); AU.master.gain.value = 0.9; AU.master.connect(AU.ctx.destination);
   try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) { }
-  await audioFetch;
+  await fetchAudio();
   await Promise.all(Object.entries(rawAudio).map(async ([k, b]) => { if (!b) return; try { AU.buf[k] = await AU.ctx.decodeAudioData(b.slice(0)); } catch (e) { } }));
 }
 function play(k, { gain = 1, loop = false, rate = 1, offset = 0, fadeIn = 0 } = {}) {
@@ -622,24 +637,48 @@ const texL = new THREE.TextureLoader(manager);
 const loadTex = (u) => new Promise((res, rej) => texL.load(u, res, undefined, rej));
 
 let car, carBox, carCenter, paintMeshes = [], carMeshes = [], group6 = [], lightMats = { front: [], rear: [] }, wheels = [], mask, groupPts = [];
+// Draw everything once behind the opening card (nothing skipped for being off screen or hidden). A shader is only
+// really built the first time something is drawn with it; that froze the page for seconds on the first frame, right
+// after the card said ready, and again each time a new part of the room came into view.
+function warmFrame() {
+  const cull = [], hid = [];
+  scene.traverse(o => { if (o.frustumCulled) { o.frustumCulled = false; cull.push(o); } if (!o.visible && !o.isLight) { o.visible = true; hid.push(o); } });
+  try { updateCamera(0); post.composer.render(0); } catch (e) { }
+  for (const o of cull) o.frustumCulled = true;
+  for (const o of hid) o.visible = false;
+}
 const headSpots = [];
 async function load() {
-  const K = LOW ? '_1k' : '';
-  const [carG, tPaint, tFull, tIds, tArc, tBlock, tPoster] = await Promise.all([
-    gltfL.loadAsync(A + 'mango911.glb'), loadTex(SH + 'paint_only' + K + '.jpg'), loadTex(SH + 'paint_full' + K + '.jpg'), loadTex(SH + 'paint_ids' + K + '.png'),
-    loadTex(SH + 'sign_arc.png'), loadTex(SH + 'sign_block.png'), loadTex(SH + 'poster.png')]);
+  // The car first, then the paint and the wall art. Compiling the car's shaders is the slow part of opening the shop
+  // on a phone; this way it happens while those pictures are still downloading (index.html started the car's
+  // download before this code had even arrived). Every device gets the 2K paint as WebP (half the bytes of the old
+  // JPEGs; phones had 1K). Phones load the light car file: its own paint is swapped for these layers anyway.
+  const carG = await gltfL.loadAsync(A + (LOW ? 'mango911_m.glb' : 'mango911.glb'));
+  window.__shopT = { car: Math.round(performance.now()) };       // ms since the page opened (tests: phone_bench.py)
   draco.dispose();
-  for (const t of [tPaint, tFull]) { t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = ANISO; t.needsUpdate = true; }
-  tIds.flipY = false; tIds.colorSpace = THREE.NoColorSpace; tIds.minFilter = tIds.magFilter = THREE.NearestFilter; tIds.generateMipmaps = false; tIds.needsUpdate = true;
+  // the textures exist from here on (empty), so every material is complete and can compile; each picture lands in
+  // its texture when it arrives
+  const arrivals = [];
+  const tex = u => { let t; arrivals.push(new Promise((res, rej) => { t = texL.load(u, res, undefined, rej); })); return t; };
+  const tPaint = tex(SH + 'paint_only.webp'), tFull = tex(SH + 'paint_full.webp'), tIds = tex(SH + 'paint_ids.png');
+  const tArc = tex(SH + 'sign_arc.webp'), tBlock = tex(SH + 'sign_block.webp'), tPoster = tex(SH + 'poster.webp');
+  const pictures = Promise.all(arrivals); pictures.catch(() => { });
+  for (const t of [tPaint, tFull]) { t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = ANISO; }
+  tIds.flipY = false; tIds.colorSpace = THREE.NoColorSpace; tIds.minFilter = tIds.magFilter = THREE.NearestFilter; tIds.generateMipmaps = false;
   U.full.value = tFull; U.ids.value = tIds;
   for (const t of [tArc, tBlock, tPoster]) { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = ANISO; }
-  // the Dario's type painted on the walls, the line-art poster framed on the back wall
+  // the Dario's type painted on the walls, the line-art poster framed on the back wall (sized once their pictures are in)
   const signMat = (t) => new THREE.MeshStandardMaterial({ map: t, transparent: true, roughness: 0.92, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1 });
-  addMesh(new THREE.PlaneGeometry(6.6, 6.6 * tArc.image.height / tArc.image.width), signMat(tArc), [ROOM.x0 + 0.03, 3.85, -1.3], [0, Math.PI / 2, 0]);
-  addMesh(new THREE.PlaneGeometry(3.4, 3.4 * tBlock.image.height / tBlock.image.width), signMat(tBlock), [5.9, 3.1, ROOM.z1 - 0.03], [0, Math.PI, 0]);
-  const pw = 1.5, ph = pw * tPoster.image.height / tPoster.image.width;
-  addMesh(new THREE.BoxGeometry(pw + 0.1, ph + 0.1, 0.04), mStd({ color: 0x0d0d0d, roughness: 0.4 }), [-2.6, 2.3, ROOM.z1 - 0.04]);
-  addMesh(new THREE.PlaneGeometry(pw, ph), mStd({ map: tPoster, roughness: 0.6 }), [-2.6, 2.3, ROOM.z1 - 0.065], [0, Math.PI, 0]);
+  const sArc = addMesh(new THREE.PlaneGeometry(1, 1), signMat(tArc), [ROOM.x0 + 0.03, 3.85, -1.3], [0, Math.PI / 2, 0]);
+  const sBlock = addMesh(new THREE.PlaneGeometry(1, 1), signMat(tBlock), [5.9, 3.1, ROOM.z1 - 0.03], [0, Math.PI, 0]);
+  const pFrame = addMesh(new THREE.BoxGeometry(1, 1, 0.04), mStd({ color: 0x0d0d0d, roughness: 0.4 }), [-2.6, 2.3, ROOM.z1 - 0.04]);
+  const pArt = addMesh(new THREE.PlaneGeometry(1, 1), mStd({ map: tPoster, roughness: 0.6 }), [-2.6, 2.3, ROOM.z1 - 0.065], [0, Math.PI, 0]);
+  const sizeArt = () => {
+    sArc.scale.set(6.6, 6.6 * tArc.image.height / tArc.image.width, 1);
+    sBlock.scale.set(3.4, 3.4 * tBlock.image.height / tBlock.image.width, 1);
+    const pw = 1.5, ph = pw * tPoster.image.height / tPoster.image.width;
+    pFrame.scale.set(pw + 0.1, ph + 0.1, 1); pArt.scale.set(pw, ph, 1);
+  };
 
   // the car
   car = carG.scene;
@@ -684,13 +723,20 @@ async function load() {
 
   mask = new PaintMask(paintMeshes, LOW ? 512 : 1024);
   U.mask.value = mask.texture;
-  groupPts = stickerPoints(tIds);
 
   // environment for the paint (dim in the dark shop)
   const pmrem = new THREE.PMREMGenerator(renderer);
   scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
   scene.environmentIntensity = 0.12;
-  renderer.compile(scene, camera);
+  // Shaders compile in the background where the browser can (the old blocking compile froze the page for seconds on
+  // the first frame, right after the card said ready), while the pictures finish downloading.
+  await renderer.compileAsync(scene, camera).catch(() => { });
+  warmFrame();                 // the shaders, for real (the pictures are still on their way: they get their turn below)
+  window.__shopT.shaders = Math.round(performance.now());
+  await pictures;
+  window.__shopT.files = Math.round(performance.now());
+  sizeArt();
+  groupPts = stickerPoints(tIds);
 }
 
 // where each sticker group sits on the car (for the sparkles): triangle centres whose UV lands on that group
@@ -1137,6 +1183,7 @@ function onKey(e) {
 function onResize() {
   camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
   renderer.setSize(innerWidth, innerHeight); post.composer.setSize(innerWidth, innerHeight);
+  res.resize();
 }
 addEventListener('keydown', onKey);
 addEventListener('resize', onResize);
@@ -1155,8 +1202,9 @@ let last = performance.now(), time = 0;
 function frame() {
   if (stopped) return;
   rafId = requestAnimationFrame(frame);
-  const now = performance.now(), dt = Math.min(0.05, (now - last) / 1000); last = now; time += dt;
+  const now = performance.now(), rawMs = now - last, dt = Math.min(0.05, rawMs / 1000); last = now; time += dt;
   if (step === 'loading') return;
+  if (LIGHT.tubes > 0.5) res.frame(rawMs);      // sharpness governor, before drawing. Only with the lights on: the dark shop behind the opening card is cheap and would teach it the wrong thing
   for (let i = tweens.length - 1; i >= 0; i--) {
     const t = tweens[i]; t.t += dt / t.dur; t.fn(Math.min(1, t.t));
     if (t.t >= 1) { tweens.splice(i, 1); if (t.done) t.done(); }
@@ -1191,8 +1239,12 @@ function frame() {
   }
   buildTray();
   updateCamera(0);
+  warmFrame();                 // and the pictures reach the GPU here, not on the first tap
+  window.__shopT.ready = Math.round(performance.now());
   if (!BOOT) LD.el.classList.add('hidden');
   step = 'intro';
+  // in order of need: the shop's sounds, then (onReady) the game starts fetching the race behind the shop
+  fetchAudio().then(() => { if (opts.onReady && !stopped) { try { opts.onReady(); } catch (e) { } } });
   // ?step=paint|stickers|start jumps ahead (testing)
   const jump = params.get('step');
   if (jump) {
@@ -1210,7 +1262,7 @@ function frame() {
 
 // test hooks
 window.__shop = {
-  get step() { return step; }, setStep, U, cam, goal, camera, renderer, scene, LIGHT, STICKERS,
+  get step() { return step; }, setStep, U, cam, goal, camera, renderer, scene, LIGHT, STICKERS, res,
   get coverage() { return coverage; }, get mask() { return mask; }, get paintMeshes() { return paintMeshes; }, get groupPts() { return groupPts; },
   openShop, applySticker, finishPaint, engineCaught, driveOut, pick, skip: () => finish('skip'),
   paintAt(x, y, n = 6) { const h = pick(x, y); if (!h) return false; for (let i = 0; i < n; i++) mask.spray(h.point, ray.ray.direction, 1, BRUSH_R); SPR.total += 1; return true; },

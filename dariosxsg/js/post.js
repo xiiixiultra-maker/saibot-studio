@@ -102,7 +102,9 @@ class FxaaPass extends ShaderPass {
   setSize(w, h) { this.uniforms.resolution.value.set(1 / Math.max(1, w), 1 / Math.max(1, h)); }
 }
 
-// aa: 'msaa' = 4x multisampled scene render (desktop graphics cards), 'fxaa' = cheap edge smoothing, null = none
+// aa: 'msaa' = 4x multisampled scene render (desktop graphics cards), 'fxaa' = cheap edge smoothing, null = none,
+// 'auto' = phones: the FXAA pass is there and the caller switches fxaa.enabled (on below ~1.75x, off when the screen's
+// own density already hides the steps, so logos stay sharp)
 export function makePost(renderer, scene, camera, { aa = null } = {}) {
   const rt = aa === 'msaa' ? new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 }) : undefined;
   const composer = new EffectComposer(renderer, rt);
@@ -110,9 +112,10 @@ export function makePost(renderer, scene, camera, { aa = null } = {}) {
   const bloom = new CheapBloomPass();
   composer.addPass(bloom);
   composer.addPass(new OutputPass());
-  if (aa === 'fxaa') composer.addPass(new FxaaPass());
+  let fxaa = null;
+  if (aa === 'fxaa' || aa === 'auto') { fxaa = new FxaaPass(); composer.addPass(fxaa); }
   const fin = new ShaderPass(FinalShader);
   composer.addPass(fin);
   composer.setSize(renderer.domElement.clientWidth || innerWidth, renderer.domElement.clientHeight || innerHeight);
-  return { composer, bloom, fin };
+  return { composer, bloom, fin, fxaa };
 }

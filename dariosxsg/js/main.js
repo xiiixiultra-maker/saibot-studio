@@ -5,10 +5,11 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
 import { Car, GEO } from './car.js';
-import { Ground, prepareCity, makeSky, makeWater, toThree, shrinkTexture, uploadAndDropTextures } from './world.js';
+import { Ground, prepareCity, makeSky, makeWater, toThree, shrinkTexture, uploadAndDropTextures } from './world.js?v=20261208';   // versioned: the phone tier needs its lean materials (12/8)
 import { Audio, SONGS } from './audio.js';
 import { Viz, PALETTE } from './viz.js';
-import { makePost } from './post.js';
+import { makePost } from './post.js?v=20261208';
+import { Resolution } from './res.js?v=20261208';       // how sharp the 3D is drawn, and the governor that holds it
 import { CamRig, CAM_MODES, CINEMATIC } from './camera.js';
 import { Fun } from './fun.js';
 import { MANGO } from './viz.js';
@@ -28,8 +29,9 @@ const CAR_FILE = CAR_KEY === 'saibot' ? 'car.glb' : 'mango911.glb';
 // ------------------------------------------------------------------ renderer + scene
 const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance', preserveDrawingBuffer: params.has('capture') });
 // quality tier: high = computer with a real graphics card (full screen sharpness up to 2x, 4x MSAA, 4K shadows),
-// mid = computer on integrated graphics (1x + FXAA), low = phones and tablets (1x, no AA).
-// ?q=high|mid|low forces one (?hd = high, ?lo = low). autoResolution still drops the resolution when frames run slow.
+// mid = computer on integrated graphics (1x + FXAA), low = phones and tablets (starts near 2x and climbs to the
+// screen's own sharpness within a pixel budget, lean materials; js/res.js). ?q=high|mid|low forces one (?hd = high,
+// ?lo = low). ?dpr=2 pins the sharpness, ?fixedres stops the governor (tests).
 function gpuName() {
   try { const gl = renderer.getContext(); const e = gl.getExtension('WEBGL_debug_renderer_info'); return String(e ? gl.getParameter(e.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER)); } catch (e) { return ''; }
 }
@@ -46,10 +48,10 @@ function pickQuality() {
   return 'mid';
 }
 const QUALITY = pickQuality();
-const BASE_DPR = Math.min(window.devicePixelRatio, QUALITY === 'high' ? 2 : 1);
-window.__quality = { tier: QUALITY, gpu: gpuName(), dpr: BASE_DPR };
-let dprScale = 1;
-renderer.setPixelRatio(BASE_DPR);
+const LOWQ = QUALITY === 'low';
+window.__quality = { tier: QUALITY, gpu: gpuName(), dpr: 1 };
+let res = null;                    // the sharpness governor: made in load(), once the shop has given its memory back
+renderer.setPixelRatio(1);
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -61,7 +63,7 @@ const scene = new THREE.Scene();
 const FOG_DAY = new THREE.Color('#f1c9a8'), FOG_NIGHT = new THREE.Color('#1a0630'), FOG_MANGO = new THREE.Color('#2b1405');
 scene.fog = new THREE.Fog(FOG_DAY.clone(), 160, 2200);
 const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.1, 14000);
-const post = makePost(renderer, scene, camera, { aa: QUALITY === 'high' ? 'msaa' : QUALITY === 'mid' ? 'fxaa' : null });
+const post = makePost(renderer, scene, camera, { aa: QUALITY === 'high' ? 'msaa' : QUALITY === 'mid' ? 'fxaa' : 'auto' });
 
 const hemi = new THREE.HemisphereLight(0xbfd8ff, 0x6b5a4a, 1.1);
 scene.add(hemi);
@@ -98,18 +100,47 @@ manager.onProgress = (url, a, b) => { $('load-bar').style.width = Math.round(a /
 const draco = new DRACOLoader(manager).setDecoderPath('vendor/three/addons/libs/draco/gltf/');
 const gltfL = new GLTFLoader(manager).setDRACOLoader(draco);
 
+// phones get the light city (small textures, about a third of the triangles): the full one crashed iPhone Safari.
+// And the phone car: the same 911 with its paint at 2K (the 4K paint cost a phone 64 MB to decode, to show 1K of it).
+const CITY_FILE = params.get('city') === 'full' ? 'city.glb' : params.get('city') === 'm' || LOWQ ? 'city_m.glb' : 'city.glb';
+const CAR_LOAD = LOWQ && CAR_KEY === 'mango911' ? 'mango911_m.glb' : CAR_FILE;
+const net = window.__net || null;                 // the loader in index.html (an older cached page has none)
+
+// While the player is in Dario's shop, fetch everything the race needs in the background (index.html's loader holds
+// the files and hands them to load() the moment it asks), so driving out of the shop needs no network at all.
+let loadStarted = false;
+function warmRace() {
+  if (!net || loadStarted || (navigator.connection && navigator.connection.saveData)) return;
+  net.warm([A + CITY_FILE, A + 'ground.json', A + 'ground.bin', A + 'lanes.json', A + 'audio/high.wav', A + 'audio/off.wav',
+    ...SONGS.map(s => A + 'audio/' + s.file), A + 'audio/thud.mp3', A + 'env_neon.hdr']);
+  net.warm([A + CAR_LOAD, A + 'audio/ignite.wav', A + 'audio/idle.wav', A + 'audio/rev.wav', A + 'audio/click.mp3', A + 'audio/whoosh.mp3'], { keep: true });
+  net.images([A + 'mango_gradient.jpg']);
+}
+
+function applyRes(d) {
+  renderer.setPixelRatio(d); post.composer.setPixelRatio(d);
+  // phones: smooth the steps only while the picture is drawn coarser than ~1.75x; above that the screen is dense
+  // enough and the logos stay sharper without it
+  if (LOWQ && post.fxaa) post.fxaa.enabled = d < 1.75;
+  window.__quality.dpr = d;
+}
+
 async function load({ fromShop = false } = {}) {
+  loadStarted = true;
+  const T = window.__loadT = { from: fromShop ? 'shop' : 'page' }, t0 = performance.now();
+  const mark = k => { T[k] = Math.round(performance.now() - t0); };
   $('load-msg').textContent = fromShop ? 'Rolling onto NE 79th St...' : 'Loading NE 79th St...';
   $('load-bar').style.width = '0%';
   $('loading').classList.toggle('onwhite', fromShop);
   $('loading').classList.remove('hidden');
-  // phones get the light city (small textures, about a third of the triangles): the full one crashed iPhone Safari
-  const CITY_FILE = params.get('city') === 'full' ? 'city.glb' : params.get('city') === 'm' || QUALITY === 'low' ? 'city_m.glb' : 'city.glb';
-  const [cityG, carG] = await Promise.all([gltfL.loadAsync(A + CITY_FILE), gltfL.loadAsync(A + CAR_FILE), ground.load(A)]);
+  const audioP = au.init(A + 'audio/'); audioP.catch(() => { });      // the sounds decode while the city loads
+  const [cityG, carG] = await Promise.all([gltfL.loadAsync(A + CITY_FILE), gltfL.loadAsync(A + CAR_LOAD), ground.load(A)]);
+  mark('files');
   draco.dispose();          // free the decoder workers
   const pmrem = new THREE.PMREMGenerator(renderer);
   // city
-  city = prepareCity(cityG, { maxAniso: renderer.capabilities.getMaxAnisotropy(), maxTex: QUALITY === 'low' ? 1024 : Infinity });
+  const maxAniso = renderer.capabilities.getMaxAnisotropy();
+  city = prepareCity(cityG, { maxAniso, maxTex: LOWQ ? 1024 : Infinity, lean: LOWQ });
   S.cityFile = CITY_FILE;
   scene.add(city.group);
   cityMats = city.materials;
@@ -119,12 +150,18 @@ async function load({ fromShop = false } = {}) {
   scene.add(water);
   // car
   buildCar(carG.scene);
-  if (QUALITY === 'low') {      // phones: the 4K paint bake at 1024 is plenty on a phone screen
+  {
+    // the car is what the player looks at all run: its paint and logos stay sharp at a slant (the chase camera sees
+    // the roof and tail edge-on), and phones keep the paint at 2K (it was shrunk to 1K)
     const cm = new Set();
     carRig.root.traverse(o => { if (o.isMesh) for (const m of (Array.isArray(o.material) ? o.material : [o.material])) cm.add(m); });
-    for (const m of cm) for (const k of ['map', 'emissiveMap', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'alphaMap']) if (m[k]) shrinkTexture(m[k], 1024);
-    S.texDropped = (S.texDropped || 0) + uploadAndDropTextures(renderer, [...cm]);
+    for (const m of cm) for (const k of ['map', 'emissiveMap', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'alphaMap']) if (m[k]) {
+      if (LOWQ) shrinkTexture(m[k], 2048);
+      m[k].anisotropy = Math.min(maxAniso, LOWQ ? 8 : 16);
+    }
+    if (LOWQ) S.texDropped = (S.texDropped || 0) + uploadAndDropTextures(renderer, [...cm]);
   }
+  mark('built');
   // environments: the golden-hour sky for the city, the neon HDR for the visualizer
   const skyScene = new THREE.Scene(); const skyCopy = makeSky(); skyScene.add(skyCopy);
   envDay = pmrem.fromScene(skyScene, 0.02).texture;
@@ -135,11 +172,36 @@ async function load({ fromShop = false } = {}) {
   fun = new Fun(scene, ground);
   ground.extra = (x, y) => fun.rampHeight(x, y);
   sky.material.uniforms.tMango.value = viz.mangoTex;
-  $('load-msg').textContent = 'Loading the music...';
-  await au.init(A + 'audio/');
   car = new Car(ground, undefined, GEO[CAR_KEY]);
   spawn(0);
-  renderer.compile(scene, camera);
+  const forced = parseFloat(params.get('dpr'));
+  res = window.__res = new Resolution({ tier: QUALITY, apply: applyRes, forced: forced > 0 ? Math.min(4, Math.max(0.5, forced)) : null, frozen: params.has('fixedres') });
+  // Build every shader before the first frame, behind the loading card. A shader is only really built the first
+  // time something is drawn with it, which froze the page for a second or more right after loading, hitched again
+  // as new blocks came into view, and stuttered on the drop (13 first-time shaders on the beat). So: compile in the
+  // background where the browser can, then draw one frame with the drop's visuals and the ramps switched on. Phones
+  // draw everything in that frame, nothing skipped for being off screen (their lean materials make that a short
+  // list). Computers keep the normal view: their full materials would add seconds of loading for far-off blocks.
+  await renderer.compileAsync(scene, camera).catch(() => { });
+  {
+    const cull = [], vv = viz.group.visible, fv = fun.group.visible;
+    // the car, the sun and the camera where the first real frame will have them (the title orbit, store behind the car)
+    const p = toThree(car.ox, car.oy, car.baseZ || 0, tmpV);
+    carRig.root.position.copy(p);
+    sun.position.copy(p).addScaledVector(SUN_DIR, 150); sun.target.position.copy(p);
+    camera.position.set(p.x + Math.cos(2.2) * 9.5, p.y + 2.4, p.z - Math.sin(2.2) * 9.5); camera.lookAt(p.x, p.y + 0.9, p.z);
+    camera.fov = 50; camera.updateProjectionMatrix();
+    if (LOWQ) scene.traverse(o => { if (o.frustumCulled) { o.frustumCulled = false; cull.push(o); } });
+    viz.group.visible = fun.group.visible = true;
+    try { post.composer.render(0); } catch (e) { }
+    viz.group.visible = vv; fun.group.visible = fv;
+    for (const o of cull) o.frustumCulled = true;
+  }
+  mark('shaders');
+  if (!au.ready) $('load-msg').textContent = 'Loading the music...';
+  await audioP;
+  mark('ready');
+  if (net) net.release();        // the preloaded files have all been handed over
   S.mode = 'title';
   $('loading').classList.add('hidden');
   $('loading').classList.remove('onwhite');
@@ -411,6 +473,7 @@ function laneAssist() {
 addEventListener('resize', () => {
   camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
   renderer.setSize(innerWidth, innerHeight); post.composer.setSize(innerWidth, innerHeight);
+  if (res) res.resize();
 });
 
 // ------------------------------------------------------------------ per frame
@@ -420,10 +483,11 @@ let last = performance.now(), hudT = 0, physAcc = 0;
 
 function frame() {
   requestAnimationFrame(frame);
-  const now = performance.now();
-  let dt = Math.min(0.1, (now - last) / 1000); last = now;
+  const now = performance.now(), rawMs = now - last;
+  let dt = Math.min(0.1, rawMs / 1000); last = now;
   S.t += dt;
   if (S.mode === 'loading') return;
+  if (res) res.frame(rawMs);          // sharpness governor: before drawing, so a change never shows an empty frame
 
   // physics at 120 Hz
   const P = S.prof || (S.prof = {});
@@ -571,24 +635,6 @@ function frame() {
   post.composer.render(dt);
   if (S.profGL) renderer.getContext().finish();
   tp = tick('render', tp);
-  autoResolution(dt);
-}
-
-// drop the render resolution when the GPU can't keep up (integrated GPUs), raise it back when it can
-let ftAvg = 16, slowT = 0, fastT = 0;
-function autoResolution(dt) {
-  if (S.mode === 'title' || S.mode === 'loading' || params.has('fixedres')) return;
-  ftAvg = ftAvg * 0.9 + dt * 1000 * 0.1;
-  if (ftAvg > 30) { slowT += dt; fastT = 0; } else if (ftAvg < 17) { fastT += dt; slowT = 0; } else { slowT = fastT = 0; }
-  let next = dprScale;
-  if (slowT > 1.0 && dprScale > 0.5) { next = Math.max(0.5, dprScale * 0.85); slowT = 0; }
-  if (fastT > 4.0 && dprScale < 1) { next = Math.min(1, dprScale * 1.12); fastT = 0; }
-  if (next !== dprScale) {
-    dprScale = next;
-    renderer.setPixelRatio(BASE_DPR * dprScale);
-    post.composer.setPixelRatio(BASE_DPR * dprScale);
-    post.composer.setSize(innerWidth, innerHeight);
-  }
 }
 
 function updateCamera(dt, p, a, L, beat) {
@@ -665,12 +711,21 @@ async function boot() {
         onCredits: () => $('creditscard').classList.remove('hidden'),
         onBoard: openBoard,
         onDriveClick: () => au.unlock(),
+        onReady: warmRace,          // the shop is up: fetch the race behind it
       });
     } catch (e) { console.error('shop failed, straight to the game', e); res = 'skip'; }
     renderer.domElement.style.visibility = '';
   }
   await load({ fromShop: res === 'drive' });
 }
-boot().catch(e => { console.error(e); $('load-msg').textContent = 'Load failed: ' + e.message; });
+boot().catch(e => {
+  // every file was already tried 4 times (index.html): offer one tap that reloads straight into the race
+  console.error(e);
+  const L = $('loading');
+  L.classList.remove('hidden');
+  $('load-msg').textContent = 'Connection dropped. Tap to try again';
+  L.style.cursor = 'pointer'; L.style.pointerEvents = 'auto';
+  L.addEventListener('click', () => { const u = new URL(location.href); u.searchParams.set('shop', '0'); location.replace(u); }, { once: true });
+});
 requestAnimationFrame(frame);
 window.__game = { THREE, S, post, rig, get fun() { return fun; }, get car() { return car; }, au, ground, keys, scene, camera, renderer, get city() { return city; }, get viz() { return viz; }, resetRun, startGame, scores, touch, endRun, openBoard };
