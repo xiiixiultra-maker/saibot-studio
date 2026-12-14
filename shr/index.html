@@ -5,21 +5,21 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow, noarchive">
 <meta name="theme-color" content="#000000">
-<title>Steven Shaw | Should Have Retired</title>
+<title>Steven Shaw</title>
 <meta name="description" content="Steven Shaw, marketing. Hit a three to see the work hanging in the rafters.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&family=Bagel+Fat+One&family=Bodoni+Moda:ital,opsz,wght@0,6..96,400..900;1,6..96,400..900&family=Familjen+Grotesk:wght@400..700&family=Graduate&family=Pixelify+Sans:wght@400..700&family=Schibsted+Grotesk:wght@400..900&family=Sedgwick+Ave+Display&family=Special+Elite&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Alfa+Slab+One&family=Familjen+Grotesk:wght@400..700&display=swap" rel="stylesheet">
 <style>
 :root{
-  --night:#0a0f1c;--steel:#6aa7c0;--brick:#94503a;--cream:#f4ead5;--gold:#f2b84b;
+  --night:#0a0f1c;--steel:#6aa7c0;--brick:#b3122b;--cream:#f4ead5;--gold:#f2b84b;
   --grain:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .55 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
   --grain-soft:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .16 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
 }
 /* ---------- style tokens ---------- */
 body{
   --paper:#0a0f1c;--ink:#f4ead5;--ink2:transparent;
-  --display:"Graduate","Arial Black",Impact,sans-serif;
+  --display:"Alfa Slab One","Arial Black",Impact,sans-serif;
   --text:"Familjen Grotesk",system-ui,-apple-system,"Segoe UI",sans-serif;
   --ui-bg:rgba(10,15,28,.55);--ui-fg:#f4ead5;--ui-line:rgba(244,234,213,.3);
   --hint-fg:#f4ead5;--hint-shadow:0 1px 10px #000,0 0 2px #000;
@@ -61,12 +61,12 @@ body[data-style=grid] #styler,body[data-style=grid] #skip{top:52px}
 #court{position:absolute;left:0;right:0;bottom:0;height:50%;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;cursor:pointer;outline:none}
 #cv{position:absolute;inset:0;width:100%;height:100%;display:block}
 .hint{position:absolute;left:0;right:0;bottom:calc(16px + env(safe-area-inset-bottom));text-align:center;font-size:15px;line-height:1.35;padding:0 20px;pointer-events:none;color:var(--hint-fg);text-shadow:var(--hint-shadow);transition:opacity .3s}
-.hint b{font-family:var(--display);font-weight:700}
+.hint b{font-family:var(--display);font-weight:400;letter-spacing:.01em}
 body[data-style=arena] .hint b,body[data-style=riso] .hint b{font-weight:400}
 body[data-style=paste] .hint b{font-family:"Special Elite",monospace;font-weight:400;font-size:17px}
 body.busy .hint{opacity:0}
 @media (min-aspect-ratio:1/1){.hint{text-align:left;left:24px;right:auto;max-width:440px;padding:0}}
-#call{position:absolute;left:0;right:0;top:40%;text-align:center;font-family:var(--display);font-size:clamp(34px,9vw,86px);line-height:1;color:var(--cream);text-shadow:0 4px 0 var(--brick),0 0 34px rgba(0,0,0,.7);opacity:0;transform:translateY(12px) scale(.94);transition:opacity .22s,transform .22s;pointer-events:none;padding:0 12px}
+#call{position:absolute;left:0;right:0;top:40%;text-align:center;font-family:var(--display);font-size:clamp(30px,8vw,80px);line-height:1;color:var(--cream);text-shadow:0 4px 0 var(--brick),0 0 34px rgba(0,0,0,.7);opacity:0;transform:translateY(12px) scale(.94);transition:opacity .22s,transform .22s;pointer-events:none;padding:0 12px}
 #call small{display:block;font-family:var(--text);font-weight:600;font-size:clamp(13px,2.6vw,18px);text-shadow:0 1px 8px #000;margin-top:10px;letter-spacing:0;-webkit-text-stroke:0}
 #call.show{opacity:1;transform:none}
 body[data-style=outline] #call{color:transparent;-webkit-text-stroke:1.6px #121212;font-weight:800;font-stretch:125%;text-shadow:none}
@@ -82,6 +82,9 @@ body[data-style=pixel] #call{color:#f8f0d8;font-weight:700;text-shadow:4px 4px 0
 #skip.loud{background:var(--ui-fg);color:var(--paper);font-weight:700;border-color:var(--ui-fg)}
 #soundBtn{position:absolute;right:12px;top:calc(12px + env(safe-area-inset-top));z-index:6;display:flex;align-items:center;gap:6px;font-family:var(--text);font-size:13px;font-weight:600;padding:8px 13px 8px 10px;border-radius:999px;background:var(--ui-bg);color:var(--ui-fg);border:1px solid var(--ui-line);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);white-space:nowrap}
 #soundBtn svg{width:17px;height:17px;flex:none}
+#homeBtn{position:absolute;left:12px;top:calc(12px + env(safe-area-inset-top));z-index:6;display:none;align-items:center;gap:6px;font-family:var(--text);font-size:13px;font-weight:600;padding:8px 13px 8px 10px;border-radius:999px;background:var(--ui-bg);color:var(--ui-fg);border:1px solid var(--ui-line);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);white-space:nowrap}
+#homeBtn svg{width:16px;height:16px;flex:none}
+body.can-home:not(.home-on) #homeBtn{display:flex}
 #soundBtn .x,#soundBtn[aria-pressed=false] .w{display:none}
 #soundBtn[aria-pressed=false] .x{display:inline}
 #soundBtn[aria-pressed=false]{opacity:.78}
@@ -144,6 +147,8 @@ body.in .banner{transform:scaleY(1)}
 .links{position:relative;display:flex;flex-wrap:wrap;justify-content:center;gap:10px;padding:10px 16px 40px}
 .links a,.links button{font-size:15px;padding:11px 16px;border-radius:999px;border:1px solid var(--ui-line);text-decoration:none;background:var(--ui-bg);color:var(--ui-fg)}
 .links a:hover,.links button:hover{filter:brightness(1.15)}
+.links a.soon{opacity:.62;border-style:dashed;cursor:default}
+.links a.soon:hover{filter:none}
 .note{position:relative;text-align:center;font-size:12px;opacity:.6;padding:0 20px 28px;margin-bottom:auto}
 
 /* line-drawn banners (Outline, Grid, B&W, Riso) */
@@ -255,7 +260,7 @@ body[data-style=arena3d] .truss,body[data-style=arena3d] .beams{display:none}
 body[data-style=arena3d] .rscroll{pointer-events:none}
 body[data-style=arena3d] .rscroll>*{pointer-events:auto}
 body[data-style=arena3d] .intro{margin-top:0;padding:calc(64px + env(safe-area-inset-top)) 20px 30px;background:linear-gradient(rgba(0,0,0,.6),rgba(0,0,0,0))}
-body[data-style=arena3d] h1{font-size:clamp(38px,6.5vw,84px)}
+body[data-style=arena3d] h1{font-size:clamp(31px,8.6vw,84px);text-transform:uppercase}
 body[data-style=arena3d] .links{margin-top:auto;padding-top:24px;background:linear-gradient(rgba(0,0,0,0),rgba(0,0,0,.6) 40%)}
 body[data-style=arena3d] .note{margin-bottom:0;background:rgba(0,0,0,.6)}
 body.plate-on .rplate .banners{position:absolute;inset:0;padding:0;margin:0;max-width:none;display:block}
@@ -265,7 +270,7 @@ body.plate-on .rplate .banner{width:100%;height:100%;aspect-ratio:auto;padding:0
 body.plate-on .rplate .banner>span,body.plate-on .rplate .banner .shape{display:none}
 body.plate-on .rplate .banners li:hover,body.plate-on .rplate .banners li:focus-within{filter:none}
 body.plate-on .rplate .banner:hover,body.plate-on .rplate .banner:focus-visible{box-shadow:0 0 0 2px rgba(242,184,75,.9),0 0 26px rgba(242,184,75,.35)}
-.swipe{display:none;position:absolute;left:0;right:0;top:69%;text-align:center;font-size:13px;opacity:.75;pointer-events:none;z-index:1}
+.swipe{display:none;position:absolute;left:0;right:0;top:67%;text-align:center;font-size:13px;opacity:.75;pointer-events:none;z-index:1}
 body.plate-on.plate-pan .swipe{display:block}
 
 /* ---------- look around (Real Arena): a CSS cube of 6 Blender views around the shooter ---------- */
@@ -283,13 +288,25 @@ body.home-dive .home-plate{transform:scale(8);opacity:0}
 .home-ui{position:absolute;z-index:1;left:0;right:0;bottom:calc(26px + env(safe-area-inset-bottom));text-align:center;padding:0 20px;transition:opacity .3s}
 .home-ui::before{content:"";position:absolute;left:0;right:0;top:-110px;bottom:-40px;background:linear-gradient(rgba(0,0,0,0),rgba(0,0,0,.72) 58%);z-index:-1}
 body.home-dive .home-ui{opacity:0}
+/* coming back to the aerial with the Home button: it settles in from a little closer */
+body.home-rise .home-plate{animation:homeRise 1s cubic-bezier(.2,.7,.2,1) both}
+body.home-rise .home-ui{animation:homeFade .55s ease .4s both}
+@keyframes homeRise{from{transform:scale(2.3);opacity:0}to{transform:none;opacity:1}}
+@keyframes homeFade{from{opacity:0}to{opacity:1}}
 .home-kicker{font-family:"Familjen Grotesk",system-ui,sans-serif;font-size:14px;opacity:.8}
-#home h2{font-family:"Graduate","Arial Black",sans-serif;font-weight:400;font-size:clamp(40px,8.5vw,96px);line-height:.95;margin:.12em 0 .14em}
+#home h2{font-family:"Alfa Slab One","Arial Black",sans-serif;font-weight:400;font-size:clamp(33px,9.4vw,96px);line-height:.95;margin:.14em 0 .18em;text-transform:uppercase}
 .home-role{font-family:"Familjen Grotesk",system-ui,sans-serif;opacity:.85}
 .home-cta{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:18px}
 .home-cta button{font-family:"Familjen Grotesk",system-ui,sans-serif;font-size:16px;font-weight:700;padding:13px 22px;border-radius:999px;background:#f4ead5;color:#0a0f1c}
 .home-cta .ghost{background:rgba(10,15,28,.55);color:#f4ead5;border:1px solid rgba(244,234,213,.35);font-weight:600;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
-@media (prefers-reduced-motion:reduce){.home-plate{transition:none}}
+/* wide screens: name on the left, buttons on the right, low enough to leave the sideline lettering in view */
+@media (min-aspect-ratio:1/1){
+  .home-ui{display:flex;align-items:flex-end;justify-content:space-between;gap:24px;text-align:left;padding:0 clamp(20px,4vw,56px);bottom:calc(20px + env(safe-area-inset-bottom))}
+  .home-ui::before{top:-34px}
+  #home h2{font-size:clamp(28px,calc(5.2vh + 1.5vw),64px);margin:.05em 0 .1em}
+  .home-cta{margin-top:0;flex:none;flex-wrap:nowrap}
+}
+@media (prefers-reduced-motion:reduce){.home-plate{transition:none}body.home-rise .home-plate,body.home-rise .home-ui{animation:none}}
 
 /* ---------- project card ---------- */
 dialog{margin:auto;width:min(560px,92vw);max-height:88vh;border:0;border-radius:16px;padding:0;background:var(--cream);color:var(--night);box-shadow:0 30px 90px rgba(0,0,0,.65);overflow:auto}
@@ -328,19 +345,16 @@ body[data-style=bw] .card-actions button{border-color:#f3f3f1}
 </head>
 <body data-style="outline">
 <div id="stage">
-  <div id="label" aria-hidden="true"><i class="stripes"></i><b>Should Have Retired<sup>&trade;</sup></b><span class="spec">STONE COLD QUALITY<br>HIGH PERFORMANCE</span><i class="code"></i></div>
-  <div id="styler" role="group" aria-label="Pick a style">
-    <button type="button" id="prevStyle" aria-label="Previous style">&lsaquo;</button>
-    <span id="styleName" aria-live="polite"></span>
-    <button type="button" id="nextStyle" aria-label="Next style">&rsaquo;</button>
-  </div>
+  <button type="button" id="homeBtn" aria-label="Home: back to the view from above"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2.5" width="14" height="19" rx="1.5"/><path d="M5 12h14"/><circle cx="12" cy="12" r="2.6"/></svg>Home</button>
   <button type="button" id="soundBtn" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 9.2v5.6h3.9l5.1 4.2V5l-5.1 4.2z" fill="currentColor" stroke="none"/><path class="w" d="M15.8 8.6a4.8 4.8 0 0 1 0 6.8M18.6 5.9a8.6 8.6 0 0 1 0 12.2"/><path class="x" d="M16 9.5l5 5m0-5l-5 5"/></svg>Sound</button>
   <section id="home" aria-labelledby="home-title">
     <div class="home-plate" id="homePlate" aria-hidden="true"></div>
     <div class="home-ui">
-      <p class="home-kicker">Should Have Retired</p>
-      <h2 id="home-title">Steven Shaw</h2>
-      <p class="home-role">Marketing, JD Sports US</p>
+      <div class="home-id">
+        <p class="home-kicker">Portfolio</p>
+        <h2 id="home-title">Steven Shaw</h2>
+        <p class="home-role">Marketing, JD Sports US</p>
+      </div>
       <div class="home-cta">
         <button type="button" id="homeShoot">Take the shot</button>
         <button type="button" id="homeSkip" class="ghost">Skip to the work</button>
@@ -362,11 +376,12 @@ body[data-style=bw] .card-actions button{border-color:#f3f3f1}
         </header>
         <ol class="banners" id="banners"></ol>
         <nav class="links" aria-label="Elsewhere">
-          <a href="https://shouldhaveretired.substack.com" target="_blank" rel="noopener">Should Have Retired on Substack</a>
+          <a id="resume" href="resume.pdf" target="_blank" rel="noopener">Resume</a>
+          <a href="https://shouldhaveretired.substack.com" target="_blank" rel="noopener">Substack</a>
           <a href="https://www.instagram.com/steveforthewin/" target="_blank" rel="noopener">Instagram</a>
           <button id="again" type="button">Shoot again</button>
         </nav>
-        <p class="note">Prototype. Flip styles with the arrows, top left. Banner colors, his jersey number and the project copy are placeholders for Steve to pick.</p>
+        <p class="note">Prototype. Banner colors, the jersey number and the project copy are placeholders for Steve to pick.</p>
       </div>
     </section>
 
@@ -404,7 +419,7 @@ body[data-style=bw] .card-actions button{border-color:#f3f3f1}
    does now and the banners update themselves.
    ====================================================================== */
 const WORK = [
-  { top:'SHAW', big:'3:16', sub:'Stone Cold Steve', year:'', c1:'#94503a', c1b:'#7b3f2c', c2:'#6aa7c0',
+  { top:'SHAW', big:'3:16', sub:'Stone Cold Steve', year:'', c1:'#171717', c1b:'#0b0b0b', c2:'#b3122b',
     kicker:'His own banner', title:'Steven Shaw', meta:'Marketing, JD Sports US',
     clip:'A short intro clip or portrait goes here.',
     todo:'Bio line from his IG: "no need for sight when you have a vision." His jersey number is his call (3:16 is a Stone Cold nod).',
@@ -435,7 +450,7 @@ const ARENA_METER = { track:'rgba(8,12,22,0.62)', border:null, fill:'#f4ead5', z
 const STYLES = {
   arena3d: { name:'Real Arena', mode:'plate', ball:'plate', topFade:'#000',
     rim:'#e0532a', net:'rgba(250,248,240,0.86)', shadow:'rgba(0,0,0,', shadowK:0.9, flash:'light',
-    led:{ on:'#ffb547', hot:'#fff4dc' }, canvasFont:'Graduate', canvasWeight:400, meter:ARENA_METER },
+    led:{ on:'#ffb547', hot:'#fff4dc' }, canvasFont:'Alfa Slab One', canvasWeight:400, meter:ARENA_METER },
   outline: { name:'Outline', mode:'line', paper:'#f2f2f3', ink:'#121212', crowd:'figures', planks:0.09, ball:'color',
     rim:'#121212', net:'#121212', shadow:'rgba(18,18,18,', shadowK:0.5, flash:'ink',
     led:{ on:'#121212', hot:'#e4321b', off:'rgba(18,18,18,0.07)' }, canvasFont:'Archivo', canvasWeight:800,
@@ -464,12 +479,8 @@ const STYLES = {
     led:{ on:'#ffb547', hot:'#fff4dc' }, canvasFont:'Graduate', canvasWeight:400, meter:ARENA_METER },
 };
 const ORDER = ['arena3d', 'outline', 'grid', 'bw', 'riso', 'paste', 'pixel', 'arena'];
-let styleKey = (() => {
-  const q = new URLSearchParams(location.search).get('style');
-  if (q && STYLES[q]) return q;
-  try { const s = localStorage.getItem('shr_style'); if (s && STYLES[s]) return s; } catch (e) { /* private mode */ }
-  return 'arena3d';
-})();
+// 12/14/26: Steve picked Real Arena. The other looks stay in this file (and in the v1 archive) but are switched off.
+let styleKey = 'arena3d';
 let S = STYLES[styleKey];
 
 const $ = (s) => document.querySelector(s);
@@ -566,6 +577,7 @@ function proj(x, y, z) { const d = z - CAM.z; return [CX + F * x / d, HZ - F * (
 
 /* ---------------- Real Arena: Blender plates ---------------- */
 const PLATES = { meta: null, img: {}, box: {}, loading: {}, failed: false };
+const V = '?v=2';   // bump when the renders change, so phones that saw the old court fetch the new one
 function plateSet() { return W / Math.max(1, H) >= 1 ? 'land' : 'port'; }
 function platesReady(set) { return !!(PLATES.meta && PLATES.img['court_' + set] && PLATES.img['rim_' + set] && PLATES.img.ball && PLATES.img.rafters_land); }
 function loadImg(key) {
@@ -575,14 +587,14 @@ function loadImg(key) {
     const im = new Image();
     im.onload = () => { PLATES.img[key] = im; res(); };
     im.onerror = () => { PLATES.failed = true; res(); };
-    im.src = 'arena/' + PLATES.meta.files[key];
+    im.src = 'arena/' + PLATES.meta.files[key] + V;
   });
   return PLATES.loading[key];
 }
 async function loadPlates(set) {
   if (PLATES.failed) return;
   if (!PLATES.meta) {
-    try { PLATES.meta = await fetch('arena/plates.json').then((r) => r.json()); } catch (e) { PLATES.failed = true; return; }
+    try { PLATES.meta = await fetch('arena/plates.json' + V).then((r) => r.json()); } catch (e) { PLATES.failed = true; return; }
   }
   await Promise.all(['court_' + set, 'rim_' + set, 'ball', 'rafters_land'].map(loadImg));
   const rim = PLATES.img['rim_' + set];
@@ -694,10 +706,11 @@ function layoutHome() {
   const m = PLATES.meta;
   const show = S.mode === 'plate' && !homeDone && !PLATES.failed && !body.classList.contains('in');
   body.classList.toggle('home-on', show);
+  body.classList.toggle('can-home', S.mode === 'plate' && !PLATES.failed && !!(m && m.home));
   if (!show || !m || !m.home) return;
   const Wv = window.innerWidth, Hv = window.innerHeight, set = Wv / Hv >= 1 ? 'land' : 'port', hm = m.home[set];
   const s = Math.max(Wv / hm.w, Hv / hm.h), ox = (Wv - hm.w * s) / 2, oy = (Hv - hm.h * s) / 2;
-  homePlate.style.backgroundImage = `url(arena/${m.files['home_' + set]})`;
+  homePlate.style.backgroundImage = `url(arena/${m.files['home_' + set]}${V})`;
   homePlate.style.setProperty('--ox', ox + hm.spot[0] * hm.w * s + 'px');
   homePlate.style.setProperty('--oy', oy + hm.spot[1] * hm.h * s + 'px');
 }
@@ -713,10 +726,10 @@ function loadLook() {
   Promise.all(Object.entries(m.look.faces).map(([name, file]) => new Promise((res) => {
     const im = new Image();
     im.onload = () => res(true); im.onerror = () => res(false);
-    im.src = 'arena/' + file;
+    im.src = 'arena/' + file + V;
   }).then((ok) => {
     const el = document.createElement('i');
-    el.style.backgroundImage = `url(arena/${file})`;
+    el.style.backgroundImage = `url(arena/${file}${V})`;
     cubeEl.appendChild(el); LOOK.el[name] = el;
     return ok;
   }))).then((oks) => { LOOK.ready = oks.every(Boolean); layoutLook(); });
@@ -758,6 +771,18 @@ function leaveHome(toWork) {
   setTimeout(() => { body.classList.remove('home-on', 'home-dive'); $('#court').focus({ preventScroll: true }); }, reduceMotion ? 0 : 1350);
 }
 
+/* back to the aerial from anywhere (Steve: "a button that takes you back to the top down view") */
+function goHome() {
+  if (S.mode !== 'plate' || PLATES.failed || !PLATES.meta || !PLATES.meta.home || body.classList.contains('home-on')) return;
+  if (card.open) card.close();
+  drag = null; endLook(); call('');
+  if (body.classList.contains('in')) backToCourt(); else { resetBall(); body.classList.remove('busy'); }
+  homeDone = false;
+  layoutHome();
+  if (!reduceMotion) { body.classList.add('home-rise'); setTimeout(() => body.classList.remove('home-rise'), 1100); }
+  setTimeout(() => { if (body.classList.contains('home-on')) $('#homeShoot').focus({ preventScroll: true }); }, 380);
+}
+
 function renderPlate() {
   const c = mk(W * DPR, H * DPR), g = c.getContext('2d');
   g.scale(DPR, DPR);
@@ -794,7 +819,7 @@ function layoutRafters() {
   const s = portrait ? Hr / R.h : Math.min(Hr / R.h, Wr / R.w);   // phones fill the height and pan; desktops fit
   const pw = R.w * s, ph = R.h * s;
   Object.assign(rplate.style, { width: pw + 'px', height: ph + 'px', top: (Hr - ph) / 2 + 'px', left: pw <= Wr ? (Wr - pw) / 2 + 'px' : '0px',
-    backgroundImage: `url(arena/${PLATES.meta.files.rafters_land})` });
+    backgroundImage: `url(arena/${PLATES.meta.files.rafters_land}${V})` });
   [...list.children].forEach((li, i) => {
     const r = R.banners[i];
     if (r) Object.assign(li.style, { left: r[0] * pw + 'px', top: r[1] * ph + 'px', width: (r[2] - r[0]) * pw + 'px', height: (r[3] - r[1]) * ph + 'px' });
@@ -1631,10 +1656,6 @@ function applyStyle(key) {
   if (!STYLES[key]) return;
   styleKey = key; S = STYLES[key];
   body.dataset.style = key;
-  const i = ORDER.indexOf(key);
-  $('#styleName').textContent = `${i + 1}/${ORDER.length} ${S.name}`;
-  try { localStorage.setItem('shr_style', key); } catch (e) { /* private mode */ }
-  try { history.replaceState(null, '', '?style=' + key + location.hash); } catch (e) { /* file:// */ }
   if (S.mode !== 'plate') endLook();
   setHint();
   makeBallSprites();
@@ -1644,9 +1665,6 @@ function applyStyle(key) {
   }
   if (!running && !body.classList.contains('in')) { running = true; last = performance.now(); requestAnimationFrame(loop); }
 }
-const step = (d) => applyStyle(ORDER[(ORDER.indexOf(styleKey) + d + ORDER.length) % ORDER.length]);
-$('#prevStyle').addEventListener('click', () => step(-1));
-$('#nextStyle').addEventListener('click', () => step(1));
 
 /* ---------------- input ---------------- */
 const court = $('#court');
@@ -1681,6 +1699,7 @@ court.addEventListener('contextmenu', (e) => e.preventDefault());
 let keyDown = false;
 $('#homeShoot').addEventListener('click', () => leaveHome(false));
 $('#homeSkip').addEventListener('click', () => leaveHome(true));
+$('#homeBtn').addEventListener('click', goHome);
 window.addEventListener('keydown', (e) => {
   if (body.classList.contains('in') || card.open || body.classList.contains('home-on')) return;
   if (e.code.startsWith('Arrow') && canLook()) {           // arrows look around too
@@ -1700,6 +1719,13 @@ window.addEventListener('keyup', (e) => {
 });
 $('#skip').addEventListener('click', (e) => { e.preventDefault(); unlock(); });
 $('#again').addEventListener('click', backToCourt);
+// resume: put Steve's PDF next to this page as resume.pdf and the link turns itself on
+const resumeLink = $('#resume');
+fetch(resumeLink.getAttribute('href'), { method: 'HEAD' }).then((r) => r.ok, () => false).then((ok) => {
+  if (ok) return;
+  resumeLink.removeAttribute('href'); resumeLink.removeAttribute('target'); resumeLink.setAttribute('aria-disabled', 'true');
+  resumeLink.classList.add('soon'); resumeLink.textContent = 'Resume (PDF goes here)';
+});
 // sound: any tap or key wakes it (a press starts the download early, the release lets it play)
 window.addEventListener('pointerdown', () => soundLoad(), { capture: true, passive: true });
 const kick = (e) => {
@@ -1724,7 +1750,7 @@ window.SHR = {
   get state() { return state; }, get misses() { return misses; }, get scored() { return shot.scored; }, get style() { return styleKey; },
   get fit() { return { PLATE_FIT, F, CX, HZ, RIM: { ...RIM }, BOARD: { ...BOARD }, CAM: { ...CAM }, rimOnScreen: proj(0, RIM.y, RIM.z) }; },
   fire(err) { if (state === 'ready') { Object.assign(ball, { x: SET.x, y: SET.y, z: SET.z }); state = 'charging'; release(performance.now(), err); } },
-  unlock, backToCourt, applyStyle, leaveHome, get home() { return body.classList.contains('home-on'); },
+  unlock, backToCourt, applyStyle, leaveHome, goHome, get home() { return body.classList.contains('home-on'); },
   lookTo(y, p) { if (!canLook()) return false; startLook(); yaw = y; pitch = p; cubeTransform(); return true; },
   get look() { return { lookActive, yaw: +yaw.toFixed(3), pitch: +pitch.toFixed(3), ready: LOOK.ready }; },
   get sound() { return { on: SND.on, state: SND.ctx ? SND.ctx.state : 'none', bufs: Object.keys(SND.buf).length, crowd: !!SND.crowd, gain: SND.crowdGain ? +SND.crowdGain.gain.value.toFixed(2) : 0, log: SND.log.slice(-12) }; },
