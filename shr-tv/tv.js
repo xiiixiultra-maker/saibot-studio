@@ -8,6 +8,10 @@ if (!root.classList.contains('tv')) return;
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const q = new URLSearchParams(location.search);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+/* how strong the look is: tv.css sets --tv (1 = the first cut, 0 = a plain screen); tv.html?tv=.8 tries another */
+const qtv = parseFloat(q.get('tv'));
+if (Number.isFinite(qtv)) root.style.setProperty('--tv', String(clamp(qtv, 0, 1)));
+const strength = () => { const v = parseFloat(getComputedStyle(root).getPropertyValue('--tv')); return Number.isFinite(v) ? clamp(v, 0, 1) : 1; };
 
 /* ---------- button look: "osd" (glitchy on-screen display) or "keys" (old push buttons) ----------
    tv.html?btn=keys picks one; the B key flips between them while reviewing. */
@@ -78,7 +82,7 @@ function draw() {
   glass.width = Math.round(W * dpr); glass.height = Math.round(H * dpr);
   const g = glass.getContext('2d');
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
-  const lo = Math.min(W, H);
+  const lo = Math.min(W, H), k = strength();                           // k scales what lies on the picture, never the set
   const m = clamp(lo * 0.016, 5, 14);                                    // the bezel at its thinnest
   const cx = W / 2, cy = H / 2, hw = cx - m, hh = cy - m;
   const pinX = clamp(W * 0.026, 10, 44), pinY = clamp(H * 0.026, 10, 34);  // how far each edge pulls in by the corners
@@ -117,22 +121,22 @@ function draw() {
     const sy = -1 + j * pitch / hh;
     for (let i = 0; i <= 18; i++) { const p = map(-1.04 + 2.08 * i / 18, sy); if (i) g.lineTo(p[0], p[1]); else g.moveTo(p[0], p[1]); }
   }
-  g.lineWidth = pitch * 0.46; g.strokeStyle = 'rgba(0,0,0,.3)'; g.stroke();
+  g.lineWidth = pitch * 0.46; g.strokeStyle = `rgba(0,0,0,${.3 * k})`; g.stroke();
   // the phosphor stripes, barely there
   const stripe = document.createElement('canvas'); stripe.width = 3; stripe.height = 1;
   const sg = stripe.getContext('2d');
-  [['255,40,40', .055], ['40,255,70', .045], ['60,90,255', .06]].forEach(([c, a], i) => { sg.fillStyle = `rgba(${c},${a})`; sg.fillRect(i, 0, 1, 1); });
+  [['255,40,40', .055], ['40,255,70', .045], ['60,90,255', .06]].forEach(([c, a], i) => { sg.fillStyle = `rgba(${c},${a * k})`; sg.fillRect(i, 0, 1, 1); });
   g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = g.createPattern(stripe, 'repeat'); g.fillRect(0, 0, glass.width, glass.height); g.restore();
   // the picture falls off toward the corners
   g.save(); g.translate(cx, cy); g.scale(hw, hh);
   const vg = g.createRadialGradient(0, 0, 0.5, 0, 0, 1.42);
-  vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(0.62, 'rgba(0,0,0,.16)'); vg.addColorStop(1, 'rgba(0,0,0,.66)');
+  vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(0.62, `rgba(0,0,0,${.16 * k})`); vg.addColorStop(1, `rgba(0,0,0,${.66 * k})`);
   g.fillStyle = vg; g.fillRect(-1.2, -1.2, 2.4, 2.4);
   g.restore();
   // the middle of the bulge catches the most light
   g.save(); g.translate(cx, cy); g.scale(hw, hh);
   const hot = g.createRadialGradient(0, -0.08, 0, 0, -0.08, 0.95);
-  hot.addColorStop(0, 'rgba(255,255,255,.05)'); hot.addColorStop(1, 'rgba(255,255,255,0)');
+  hot.addColorStop(0, `rgba(255,255,255,${.05 * k})`); hot.addColorStop(1, 'rgba(255,255,255,0)');
   g.fillStyle = hot; g.fillRect(-1.2, -1.2, 2.4, 2.4);
   g.restore();
   // thick glass: a faint second edge just inside the first
@@ -153,7 +157,7 @@ function draw() {
   // a window somewhere in the room, on the glass
   g.save(); g.translate(cx - hw * 0.4, cy - hh * 0.56); g.rotate(-0.36 * Math.min(1, W / H)); g.scale(hw * 0.66, hh * 0.2);
   const gl = g.createRadialGradient(0, 0, 0, 0, 0, 1);
-  gl.addColorStop(0, 'rgba(255,255,255,.085)'); gl.addColorStop(1, 'rgba(255,255,255,0)');
+  gl.addColorStop(0, `rgba(255,255,255,${.085 * k})`); gl.addColorStop(1, 'rgba(255,255,255,0)');
   g.fillStyle = gl; g.fillRect(-1, -1, 2, 2);
   g.restore();
   g.restore();
@@ -239,6 +243,6 @@ setTimeout(() => {                                       // once the set has war
   const on = tv.querySelector('.tv-on'); if (on) on.remove();
 }, reduce ? 0 : 1300);
 
-window.SHRTV = { get look() { return look; }, get view() { return cur; }, draw, burst,
+window.SHRTV = { get look() { return look; }, get view() { return cur; }, get strength() { return strength(); }, draw, burst,
   get sfx() { return { loaded: Object.keys(sfxBuf).sort(), secs: Object.values(sfxBuf).map((b) => +b.duration.toFixed(2)), log: sfxLog.slice(-12) }; } };   // for the checks
 })();

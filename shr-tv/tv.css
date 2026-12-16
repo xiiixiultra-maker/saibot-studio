@@ -9,6 +9,8 @@ html.tv{
   --tv-ink:#08080a;
   --tv-r:rgba(255,36,72,.7);    /* color fringes: red to the left, cyan to the right */
   --tv-c:rgba(0,226,255,.7);
+  --tv:.6;                       /* how strong the TV look is: 1 = the first cut (12/15), 0 = a plain screen. Steve 12/16: "dial back 1-2 notches" (tv.html?tv=.8 tries another) */
+  --tvf:calc(var(--tv) * 1px);   /* colour fringe on type: 1px at full strength */
   --tvx:26px;--tvy:34px;         /* how far the UI sits in from the tube's corners (tv.js measures the real tube) */
   --px:"Jersey 15","Pixelify Sans",ui-monospace,monospace;
   background:#000;
@@ -16,7 +18,7 @@ html.tv{
 html.tv body{background:#000}
 
 /* ---------- the picture: a little soft, a little hot, like a broadcast ---------- */
-html.tv #cv,html.tv .look,html.tv .rplate,html.tv .home-plate{filter:saturate(1.2) contrast(1.08) brightness(1.07) blur(.45px)}
+html.tv #cv,html.tv .look,html.tv .rplate,html.tv .home-plate{filter:saturate(calc(1 + .2 * var(--tv))) contrast(calc(1 + .08 * var(--tv))) brightness(calc(1 + .07 * var(--tv))) blur(max(0px, calc((var(--tv) - .5) * .9px)))}
 
 /* ---------- the UI moves in from the corners, clear of the curved glass ---------- */
 html.tv #homeBtn{left:var(--tvx);top:calc(var(--tvy) + env(safe-area-inset-top))}
@@ -33,15 +35,15 @@ html.tv .note{padding:0 calc(var(--tvx) + 8px) calc(var(--tvy) + 4px)}
 }
 
 /* ---------- type picks up the tube's color fringe ---------- */
-html.tv h1,html.tv #home h2{text-shadow:-2px 0 var(--tv-r),2px 0 var(--tv-c)}
-html.tv #call{text-shadow:-3px 0 var(--tv-r),3px 0 var(--tv-c),0 4px 0 var(--brick),0 0 34px rgba(0,0,0,.7)}
-html.tv .hint b{text-shadow:-1px 0 var(--tv-r),1px 0 var(--tv-c),0 1px 10px #000}
+html.tv h1,html.tv #home h2{text-shadow:calc(-2 * var(--tvf)) 0 var(--tv-r),calc(2 * var(--tvf)) 0 var(--tv-c)}
+html.tv #call{text-shadow:calc(-3 * var(--tvf)) 0 var(--tv-r),calc(3 * var(--tvf)) 0 var(--tv-c),0 4px 0 var(--brick),0 0 34px rgba(0,0,0,.7)}
+html.tv .hint b{text-shadow:calc(-1 * var(--tvf)) 0 var(--tv-r),calc(1 * var(--tvf)) 0 var(--tv-c),0 1px 10px #000}
 /* every so often the name loses tracking for a beat */
 html.tv #home h2,html.tv .intro h1{animation:tvTrack 11s steps(1) infinite}
 @keyframes tvTrack{
-  0%,97%,100%{transform:none;text-shadow:-2px 0 var(--tv-r),2px 0 var(--tv-c)}
-  94%{transform:translateX(-5px) skewX(-6deg);text-shadow:-8px 0 var(--tv-r),8px 0 var(--tv-c)}
-  95.5%{transform:translateX(4px);text-shadow:-4px 0 var(--tv-r),5px 0 var(--tv-c)}
+  0%,97%,100%{transform:none;text-shadow:calc(-2 * var(--tvf)) 0 var(--tv-r),calc(2 * var(--tvf)) 0 var(--tv-c)}
+  94%{transform:translateX(calc(-5 * var(--tvf))) skewX(calc(-6deg * var(--tv)));text-shadow:calc(-8 * var(--tvf)) 0 var(--tv-r),calc(8 * var(--tvf)) 0 var(--tv-c)}
+  95.5%{transform:translateX(calc(4 * var(--tvf)));text-shadow:calc(-4 * var(--tvf)) 0 var(--tv-r),calc(5 * var(--tvf)) 0 var(--tv-c)}
 }
 
 /* ============================================================
@@ -52,7 +54,7 @@ html.tv[data-btn=osd] :is(#homeBtn,#soundBtn,#skip,.home-cta button,.links a,.li
   padding:8px 12px 7px;border-radius:0;border:2px solid var(--tv-cream);
   background:rgba(4,4,6,.82);color:var(--tv-cream);opacity:1;
   -webkit-backdrop-filter:none;backdrop-filter:none;transition:none;
-  text-shadow:-1.5px 0 var(--tv-r),1.5px 0 var(--tv-c);
+  text-shadow:calc(-1.5 * var(--tvf)) 0 var(--tv-r),calc(1.5 * var(--tvf)) 0 var(--tv-c);
   box-shadow:-2px 0 0 var(--tv-r),2px 0 0 var(--tv-c);
 }
 html.tv[data-btn=osd] :is(.home-cta button,.links a,.links button,.card-actions a,.card-actions button){font-size:25px;padding:11px 16px 9px}
@@ -132,10 +134,10 @@ html.tv .clip{border-radius:0}
 #tv>*{position:absolute;left:0;top:0;right:0;bottom:0;display:block}
 .tv-glass{width:100%;height:100%}
 /* grain: one small tile, jumped around 12 times a second */
-#tv>.tv-noise{left:-128px;top:-128px;right:-128px;bottom:-128px;background-size:128px 128px;opacity:.085;animation:tvNoise .64s steps(1) infinite;will-change:transform}
+#tv>.tv-noise{left:-128px;top:-128px;right:-128px;bottom:-128px;background-size:128px 128px;opacity:calc(.085 * var(--tv));animation:tvNoise .64s steps(1) infinite;will-change:transform}
 @keyframes tvNoise{0%{transform:translate(0,0)}12.5%{transform:translate(-37px,61px)}25%{transform:translate(53px,-29px)}37.5%{transform:translate(-71px,-13px)}50%{transform:translate(19px,43px)}62.5%{transform:translate(-11px,-67px)}75%{transform:translate(67px,23px)}87.5%{transform:translate(-47px,-41px)}}
 /* the slow bright bar that rolls down an old tube */
-#tv>.tv-roll{bottom:auto;height:26%;background:linear-gradient(rgba(255,255,255,0),rgba(255,255,255,.028) 36%,rgba(255,255,255,.065) 50%,rgba(255,255,255,.028) 64%,rgba(255,255,255,0));animation:tvRoll 8s linear infinite;will-change:transform}
+#tv>.tv-roll{bottom:auto;height:26%;opacity:var(--tv);background:linear-gradient(rgba(255,255,255,0),rgba(255,255,255,.028) 36%,rgba(255,255,255,.065) 50%,rgba(255,255,255,.028) 64%,rgba(255,255,255,0));animation:tvRoll 8s linear infinite;will-change:transform}
 @keyframes tvRoll{from{transform:translateY(-110%)}to{transform:translateY(500%)}}
 /* changing channels: a burst of snow, and the picture jumps */
 #tv>.tv-burst{left:-64px;top:-64px;right:-64px;bottom:-64px;opacity:0;background-size:auto,256px 256px;image-rendering:pixelated}
